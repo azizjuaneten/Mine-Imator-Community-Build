@@ -21,6 +21,10 @@
 #include <QStyle>
 #include <QTimer>
 #include <QStandardPaths>
+#if defined(QT_STATIC) && defined(OS_WINDOWS)
+#include <QtPlugin>
+Q_IMPORT_PLUGIN(QWindowsIntegrationPlugin)
+#endif
 
 #ifdef OS_WINDOWS
 #define USE_GPU 1
