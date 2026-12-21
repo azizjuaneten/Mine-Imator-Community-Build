@@ -18,16 +18,19 @@ function render_world_tl()
 	if (!app.place_tl_render && (placed || parent_is_placed))
 		return 0
 	
-	// Occlusion passes only include block classes and model body parts with verified opaque textures.
-	// Items, text, paths and particles can contain transparency or view-dependent geometry.
-	if ((render_mode = e_render_mode.OCCLUSION_DEPTH || render_mode = e_render_mode.OCCLUSION_QUERY) &&
-		(type != e_tl_type.BODYPART && type != e_tl_type.BLOCK && type != e_tl_type.SCENERY && type != e_tl_type.MODEL))
+	// Occlusion is temporary and applies only to the current camera's draw passes.
+	if (!render_visible || occlusion_object_hidden(id))
 		return 0
-	
-	// Invisible?
-	if (!render_visible)
-		return 0
-	
+
+	// Only block geometry participates in the object-level query.
+	// Other types may contain additional transparent or view-dependent parts.
+	if (render_mode = e_render_mode.OCCLUSION_DEPTH || render_mode = e_render_mode.OCCLUSION_QUERY)
+	{
+		if ((type != e_tl_type.BLOCK && type != e_tl_type.SCENERY) ||
+			value_inherit[e_value.ALPHA] < 1 || wind || wind_terrain || glow || blend_mode != "normal")
+			return 0
+	}
+
 	// Only render glow effect?
 	if ((glow && only_render_glow) && render_mode != e_render_mode.COLOR_GLOW)
 		return 0
@@ -276,6 +279,29 @@ function render_world_tl()
 	{
 		matrix_set(matrix_world, matrix_render)
 		
+		// Query the entire timeline object only when every block buffer is opaque-class.
+		// Mixed objects stay on the normal drawing path.
+		var occlusion_query_object = false
+		if (render_mode = e_render_mode.OCCLUSION_QUERY)
+		{
+			var occlusion_buffers = null
+			if (type = e_tl_type.BLOCK)
+				occlusion_buffers = temp.block_vbuffer
+			else if (type = e_tl_type.SCENERY && temp.scenery != null && temp.scenery.ready)
+				occlusion_buffers = temp.scenery.block_vbuffer
+
+			if (occlusion_buffers != null)
+			{
+				occlusion_query_object = true
+				for (var od = 1; od < e_block_depth.amount; od++)
+					for (var ov = 0; ov < e_block_vbuffer.amount; ov++)
+						if (!vbuffer_is_empty(occlusion_buffers[od, ov]))
+							occlusion_query_object = false
+			}
+			if (occlusion_query_object)
+				occlusion_begin_object(id)
+		}
+
 		// Reset material textures for other timelines
 		if (type != e_tl_type.SCENERY && type != e_tl_type.BLOCK)
 		{
@@ -409,6 +435,8 @@ function render_world_tl()
 				break
 			}
 		}
+		if (occlusion_query_object)
+			occlusion_end_object()
 	} 
 	else if (render_particles) 
 	{
