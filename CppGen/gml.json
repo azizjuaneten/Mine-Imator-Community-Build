@@ -437,6 +437,7 @@
         "gpu_set_texrepeat": { "return": "void", "args": [ "bool" ] },
         "gpu_set_ztestenable": { "return": "void", "args": [ "bool" ] },
         "gpu_set_zwriteenable": { "return": "void", "args": [ "bool" ] },
+        "occlusion_should_run": { "return": "bool", "args": [] },
         "occlusion_set_stage": { "return": "void", "args": [ "int" ] },
         "frustum_sphere_visible": { "return": "bool", "args": [ "real", "real", "real", "real" ] },
         "occlusion_get_tested": { "return": "int", "args": [] },
