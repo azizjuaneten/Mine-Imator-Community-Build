@@ -27,7 +27,7 @@ function tab_properties_render()
 		{
 			draw_text(dx, dy, "Occlusion depth preview")
 			tab_next()
-			draw_surface_stretched_ext(render_surface_occlusion, dx, dy, dw, 90, c_white, 1)
+			draw_surface_ext(render_surface_occlusion, dx, dy, dw / surface_get_width(render_surface_occlusion), 90 / surface_get_height(render_surface_occlusion), 0, c_white, 1)
 			dy += 90
 			tab_next()
 		}
