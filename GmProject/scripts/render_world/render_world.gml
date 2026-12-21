@@ -9,6 +9,8 @@ function render_world(mode)
 	with (render_shader_obj)
 		shader_use()
 	
+	// 1 writes depth only for opaque texels, 2 tests full geometry.
+	render_set_uniform_int("uOcclusionMode", mode = e_render_mode.OCCLUSION_DEPTH ? 1 : (mode = e_render_mode.OCCLUSION_QUERY ? 2 : 0))
 	shader_check_uniform = true
 	
 	var i, renderlistsize, tl;
