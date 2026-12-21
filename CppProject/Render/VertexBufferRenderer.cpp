@@ -8,6 +8,7 @@
 
 #include <QThread>
 #include <cstring>
+#include <cmath>
 
 namespace CppProject
 {
@@ -54,6 +55,18 @@ namespace CppProject
 		return hash;
 	}
 
+	BoolType VertexBufferRenderer::ShouldRunOcclusion()
+	{
+		// Skip expensive depth/query passes briefly if recent passes saved no
+		// draws. Periodic retries allow a changed scene to benefit again.
+		if (occlusionPauseFrames > 0)
+		{
+			--occlusionPauseFrames;
+			return false;
+		}
+		return true;
+	}
+
 	void VertexBufferRenderer::SetOcclusionStage(IntType stage)
 	{
 		if (stage == occlusionStage)
@@ -82,6 +95,16 @@ namespace CppProject
 			depthWriteBeforeQueries = GFX->depthMask;
 			GFX->SetDepthTest(true);
 			GFX->SetDepthWrite(false);
+		}
+		else if (stage == 0 && occlusionStage == 3)
+		{
+			if (occlusionCulled > 0)
+				occlusionUnproductiveFrames = 0;
+			else if (++occlusionUnproductiveFrames >= 3)
+			{
+				occlusionUnproductiveFrames = 0;
+				occlusionPauseFrames = 120;
+			}
 		}
 		else if (stage == 3 || occlusionStage == 2)
 		{
@@ -331,10 +354,45 @@ namespace CppProject
 			}
 		}
 
+		if (occlusionStage == 2 && objectBounds.empty)
+			return;
+
 		if (occlusionStage == 2)
 		{
+			// Consecutive submissions can include both a visible wall and
+			// objects behind it. Split groups when their world bounds are
+			// spatially separated so the wall cannot keep them visible.
+			const VecType center(
+				(objectBounds.minPoint.x + objectBounds.maxPoint.x) * 0.5,
+				(objectBounds.minPoint.y + objectBounds.maxPoint.y) * 0.5,
+				(objectBounds.minPoint.z + objectBounds.maxPoint.z) * 0.5);
+			const RealType dx = objectBounds.maxPoint.x - center.x;
+			const RealType dy = objectBounds.maxPoint.y - center.y;
+			const RealType dz = objectBounds.maxPoint.z - center.z;
+			const RealType extent = std::sqrt(dx * dx + dy * dy + dz * dz);
+			const VecType viewCenter = GFX->matrixV * VecType(center.x, center.y, center.z, 1.0);
+			if (occlusionMemberCount > 0)
+			{
+				const RealType x = center.x - occlusionGroupCenter.x;
+				const RealType y = center.y - occlusionGroupCenter.y;
+				const RealType z = center.z - occlusionGroupCenter.z;
+				const RealType limit = std::max(1.0, std::min(128.0, std::min(extent, occlusionGroupExtent) * 8.0));
+				const VecType groupView = GFX->matrixV * VecType(occlusionGroupCenter.x, occlusionGroupCenter.y, occlusionGroupCenter.z, 1.0);
+				const RealType depthLimit = std::max(0.5, std::min(extent, occlusionGroupExtent) * 0.5);
+				if (buffer->id != occlusionGroupBufferId ||
+					std::abs(viewCenter.z - groupView.z) > depthLimit || x * x + y * y + z * z > limit * limit)
+				{
+					EndOcclusionGroup();
+					occlusionMemberCount = 0;
+				}
+			}
 			if (occlusionMemberCount == 0)
+			{
+				occlusionGroupCenter = center;
+				occlusionGroupBufferId = buffer->id;
+				occlusionGroupExtent = extent;
 				BeginOcclusionGroup();
+			}
 
 			currentOcclusionMembers.append(GetOcclusionKey(buffer));
 			occlusionMemberCount++;
