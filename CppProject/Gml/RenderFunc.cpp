@@ -210,6 +210,11 @@ namespace CppProject
 			VB->SetOcclusionStage(stage);
 	}
 
+	BoolType occlusion_should_run()
+	{
+		return VB && VB->ShouldRunOcclusion();
+	}
+
 	BoolType frustum_sphere_visible(RealType x, RealType y, RealType z, RealType radius)
 	{
 		return GFX->IsSphereVisible(VecType(x, y, z), radius);
