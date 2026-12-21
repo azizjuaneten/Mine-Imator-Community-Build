@@ -125,22 +125,20 @@ namespace CppProject
 
 			BoolType visible = true;
 		#if API_D3D11
+			// Never stall the render thread. An unavailable result is visible.
 			UINT64 samples = 1;
-			HRESULT result;
-			do
-			{
-				result = D3DContext->GetData(query->query, &samples, sizeof(samples), 0);
-				if (result == S_FALSE)
-					QThread::yieldCurrentThread();
-			} while (result == S_FALSE);
-			if (SUCCEEDED(result))
+			HRESULT result = D3DContext->GetData(query->query, &samples, sizeof(samples), D3D11_ASYNC_GETDATA_DONOTFLUSH);
+			if (result == S_OK)
 				visible = samples > 0;
-			else
-				D3DCheckError(result);
 		#else
-			GLuint samples = 1;
-			GFX->glGetQueryObjectuiv(query->query, GL_QUERY_RESULT, &samples);
-			visible = samples > 0;
+			GLuint available = 0;
+			GFX->glGetQueryObjectuiv(query->query, GL_QUERY_RESULT_AVAILABLE, &available);
+			if (available)
+			{
+				GLuint samples = 1;
+				GFX->glGetQueryObjectuiv(query->query, GL_QUERY_RESULT, &samples);
+				visible = samples > 0;
+			}
 			GL_CHECK_ERROR();
 		#endif
 			occlusionResults.insert(key, visible);
