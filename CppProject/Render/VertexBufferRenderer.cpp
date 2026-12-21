@@ -45,7 +45,7 @@ namespace CppProject
 		mix(&buffer->id, sizeof(buffer->id));
 		mix(GFX->matrixM.m, sizeof(GFX->matrixM.m));
 		IntType texture = -1;
-		if (GFX->shader && GFX->shader->samplerState.size())
+		if (GFX->shader)
 			texture = GFX->shader->samplerState[0].currentTexId;
 		mix(&texture, sizeof(texture));
 		return hash;
