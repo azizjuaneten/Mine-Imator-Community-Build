@@ -85,7 +85,11 @@ function render_high_passes()
 		
 			draw_clear_alpha(c_black, 0)
 			render_world_start(depth_far)
+			if (useocclusion)
+				occlusion_set_stage(e_occlusion_stage.CULL_AUX)
 			render_world(e_render_mode.HIGH_DEPTH_NORMAL)
+			if (useocclusion)
+				occlusion_set_stage(e_occlusion_stage.OFF)
 			render_world_done()
 		
 			gpu_set_blendmode(bm_normal)
@@ -99,7 +103,11 @@ function render_high_passes()
 	{
 		draw_clear(c_black)
 		render_world_start()
+		if (useocclusion)
+			occlusion_set_stage(e_occlusion_stage.CULL_AUX)
 		render_world(e_render_mode.MATERIAL)
+		if (useocclusion)
+			occlusion_set_stage(e_occlusion_stage.OFF)
 		render_world_done()
 	}
 	surface_reset_target()
