@@ -184,6 +184,7 @@ function shader_startup()
 	
 	with (shader_map[?shader_depth])
 	{
+		new_shader_uniform("uOcclusionMode")
 		new_shader_uniform("uNear")
 		new_shader_uniform("uFar")
 	}
