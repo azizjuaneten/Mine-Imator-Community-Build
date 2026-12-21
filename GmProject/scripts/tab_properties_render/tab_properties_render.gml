@@ -20,7 +20,7 @@ function tab_properties_render()
 	tab_next()
 	if (project_render_occlusion)
 	{
-		draw_text(dx, dy, "Occlusion: " + string(occlusion_get_tested()) + " tested / " + string(occlusion_get_culled()) + " hidden")
+		draw_text(dx, dy, "Frustum + Occlusion | " + string(occlusion_get_tested()) + " tested / " + string(occlusion_get_culled()) + " hidden")
 		tab_next()
 		
 		if (surface_exists(render_surface_occlusion))
