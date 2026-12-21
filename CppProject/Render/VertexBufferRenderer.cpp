@@ -54,10 +54,50 @@ namespace CppProject
 		return hash;
 	}
 
-	VertexBufferRenderer::OcclusionQuery* VertexBufferRenderer::GetOcclusionQuery(quint64 key)
+	void VertexBufferRenderer::SetOcclusionStage(IntType stage)
 	{
-		if (OcclusionQuery* existing = occlusionQueries.value(key, nullptr))
-			return existing;
+		if (stage == occlusionStage)
+			return;
+
+		GFX->SubmitBatch();
+		if (stage == 1)
+		{
+			occlusionTested = 0;
+			occlusionCulled = 0;
+			occlusionResults.clear();
+			occlusionSceneSignature = 1469598103934665603ull;
+			occlusionGroupIndex = 0;
+			occlusionMemberCount = 0;
+			currentOcclusionMembers.clear();
+			for (OcclusionQuery* query : occlusionQueries)
+				query->validForPass = false;
+			GFX->SetDepthTest(true);
+			GFX->SetDepthWrite(true);
+		}
+		else if (stage == 2)
+		{
+			occlusionGroupIndex = 0;
+			occlusionMemberCount = 0;
+			currentOcclusionMembers.clear();
+			depthWriteBeforeQueries = GFX->depthMask;
+			GFX->SetDepthTest(true);
+			GFX->SetDepthWrite(false);
+		}
+		else if (stage == 3 || occlusionStage == 2)
+		{
+			EndOcclusionGroup();
+			ResolveOcclusionQueries();
+			GFX->SetDepthWrite(depthWriteBeforeQueries);
+		}
+		occlusionStage = stage;
+	}
+
+	VertexBufferRenderer::OcclusionQuery* VertexBufferRenderer::GetOcclusionQuery(IntType index)
+	{
+		if (index < occlusionQueries.size())
+			return occlusionQueries[index];
+		if (index >= MAX_OCCLUSION_GROUPS)
+			return nullptr;
 
 		OcclusionQuery* query = new OcclusionQuery;
 	#if API_D3D11
@@ -76,47 +116,78 @@ namespace CppProject
 			return nullptr;
 		}
 	#endif
-		occlusionQueries.insert(key, query);
+		occlusionQueries.append(query);
 		return query;
 	}
 
-	void VertexBufferRenderer::SetOcclusionStage(IntType stage)
+	void VertexBufferRenderer::BeginOcclusionGroup()
 	{
-		// Stage values: 0 off, 1 opaque depth, 2 query, 3 consume query results.
-		if (stage == occlusionStage)
+		currentOcclusionMembers.clear();
+		reuseOcclusionGroup = false;
+		activeOcclusionQuery = GetOcclusionQuery(occlusionGroupIndex++);
+		if (!activeOcclusionQuery)
 			return;
 
-		GFX->SubmitBatch();
-		if (stage == 1)
+		PollOcclusionQuery(activeOcclusionQuery);
+		if (activeOcclusionQuery->pending)
 		{
-			occlusionTested = 0;
-			occlusionCulled = 0;
-			occlusionResults.clear();
-			occlusionSceneSignature = 1469598103934665603ull;
-			occlusionUsed.clear();
-			GFX->SetDepthTest(true);
-			GFX->SetDepthWrite(true);
-		}
-		else if (stage == 2)
-		{
-			occlusionPending.clear();
-			occlusionUsed.clear();
-			depthWriteBeforeQueries = GFX->depthMask;
-			GFX->SetDepthTest(true);
-			GFX->SetDepthWrite(false);
-		}
-		else if (stage == 3)
-		{
-			ResolveOcclusionQueries();
-			GFX->SetDepthWrite(depthWriteBeforeQueries);
-		}
-		else if (occlusionStage == 2)
-		{
-			ResolveOcclusionQueries();
-			GFX->SetDepthWrite(depthWriteBeforeQueries);
+			activeOcclusionQuery = nullptr;
+			return;
 		}
 
-		occlusionStage = stage;
+		// A stable scene can reuse a completed group without any GPU work.
+		if (activeOcclusionQuery->hasResult &&
+			activeOcclusionQuery->sceneSignature == occlusionSceneSignature)
+		{
+			reuseOcclusionGroup = true;
+			return;
+		}
+
+		GFX->SubmitBatch();
+		activeOcclusionQuery->members.clear();
+		activeOcclusionQuery->sceneSignature = occlusionSceneSignature;
+		activeOcclusionQuery->hasResult = false;
+	#if API_D3D11
+		D3DContext->Begin(activeOcclusionQuery->query);
+	#else
+		GFX->glBeginQuery(GL_SAMPLES_PASSED, activeOcclusionQuery->query);
+	#endif
+	}
+
+	void VertexBufferRenderer::EndOcclusionGroup()
+	{
+		if (activeOcclusionQuery)
+		{
+			if (reuseOcclusionGroup)
+			{
+				// Never apply a group result to a different list of instances.
+				if (activeOcclusionQuery->members == currentOcclusionMembers)
+				{
+					activeOcclusionQuery->validForPass = true;
+					if (!activeOcclusionQuery->visible)
+						for (quint64 key : currentOcclusionMembers)
+							occlusionResults.insert(key, false);
+				}
+				else
+					activeOcclusionQuery->hasResult = false;
+			}
+			else
+			{
+				GFX->SubmitBatch();
+			#if API_D3D11
+				D3DContext->End(activeOcclusionQuery->query);
+			#else
+				GFX->glEndQuery(GL_SAMPLES_PASSED);
+				GL_CHECK_ERROR();
+			#endif
+				activeOcclusionQuery->members = currentOcclusionMembers;
+				activeOcclusionQuery->validForPass = true;
+				activeOcclusionQuery->pending = true;
+			}
+		}
+		activeOcclusionQuery = nullptr;
+		reuseOcclusionGroup = false;
+		currentOcclusionMembers.clear();
 	}
 
 	void VertexBufferRenderer::PollOcclusionQuery(OcclusionQuery* query)
@@ -146,33 +217,13 @@ namespace CppProject
 
 	void VertexBufferRenderer::ResolveOcclusionQueries()
 	{
-		for (quint64 key : occlusionPending)
+		for (OcclusionQuery* query : occlusionQueries)
 		{
-			OcclusionQuery* query = occlusionQueries.value(key, nullptr);
-			if (!query)
-				continue;
 			PollOcclusionQuery(query);
-			// A result is valid only for the exact opaque depth scene queried.
-			if (query->hasResult && query->sceneSignature == occlusionSceneSignature)
-				occlusionResults.insert(key, query->visible);
-		}
-		occlusionPending.clear();
-
-		for (auto it = occlusionQueries.begin(); it != occlusionQueries.end();)
-		{
-			if (!occlusionUsed.contains(it.key()) && !it.value()->pending)
-			{
-			#if API_D3D11
-				releaseAndReset(it.value()->query);
-			#else
-				if (it.value()->query)
-					GFX->glDeleteQueries(1, &it.value()->query);
-			#endif
-				delete it.value();
-				it = occlusionQueries.erase(it);
-			}
-			else
-				++it;
+			if (query->validForPass && query->hasResult && !query->visible &&
+				query->sceneSignature == occlusionSceneSignature)
+				for (quint64 key : query->members)
+					occlusionResults.insert(key, false);
 		}
 	}
 
@@ -282,46 +333,25 @@ namespace CppProject
 
 		if (occlusionStage == 2)
 		{
-			const quint64 key = GetOcclusionKey(buffer);
-			occlusionUsed.insert(key);
+			if (occlusionMemberCount == 0)
+				BeginOcclusionGroup();
 
-			// The same mesh/transform can be queried only once: depth writes are
-			// disabled during this pass, so duplicate queries would be identical.
-			if (occlusionResults.contains(key) || occlusionPending.contains(key))
-				return;
-
-			OcclusionQuery* query = GetOcclusionQuery(key);
-			if (!query)
-				return;
-			PollOcclusionQuery(query);
-			if (query->pending)
-			{
-				occlusionPending.append(key);
-				return;
-			}
-			if (query->hasResult && query->sceneSignature == occlusionSceneSignature)
-			{
-				occlusionResults.insert(key, query->visible);
-				return;
-			}
-			// Flush only when a new GPU query will actually be issued.
-			GFX->SubmitBatch();
-			query->sceneSignature = occlusionSceneSignature;
-			query->hasResult = false;
-			query->pending = true;
-		#if API_D3D11
-			D3DContext->Begin(query->query);
-			buffer->Submit(GFX->shader, GFX->matrixM);
-			D3DContext->End(query->query);
-		#else
-			GFX->glBeginQuery(GL_SAMPLES_PASSED, query->query);
-			buffer->Submit(GFX->shader, GFX->matrixM);
-			GFX->glEndQuery(GL_SAMPLES_PASSED);
-			GL_CHECK_ERROR();
-		#endif
-			occlusionPending.append(key);
+			currentOcclusionMembers.append(GetOcclusionKey(buffer));
+			occlusionMemberCount++;
 			occlusionTested++;
-			return;
+			if (activeOcclusionQuery && !reuseOcclusionGroup)
+			{
+				// Draw through the normal batching path while the group query is open.
+			}
+			else
+			{
+				if (occlusionMemberCount == OCCLUSION_GROUP_SIZE)
+				{
+					EndOcclusionGroup();
+					occlusionMemberCount = 0;
+				}
+				return;
+			}
 		}
 
 		if (occlusionStage == 3)
@@ -333,6 +363,11 @@ namespace CppProject
 				return;
 			}
 		}
+
+		// Multi-mesh buffers must be submitted in full inside a query.
+		const bool queryMultiMesh = occlusionStage == 2 && buffer->meshes.size() > 1;
+		if (queryMultiMesh)
+			SubmitBatch();
 
 		// Max triangles exceeded
 		if (currentBatch->numObjects && currentBatch->mesh.numIndices + mesh->numIndices >= MAX_BATCH_INDICES)
@@ -352,6 +387,15 @@ namespace CppProject
 			currentBatch->numObjects >= MAX_BATCH_OBJECTS ||
 			currentBatch->mesh.numIndices >= MAX_BATCH_INDICES)
 			SubmitBatch();
+
+		if (queryMultiMesh)
+			SubmitBatch();
+
+		if (occlusionStage == 2 && occlusionMemberCount == OCCLUSION_GROUP_SIZE)
+		{
+			EndOcclusionGroup();
+			occlusionMemberCount = 0;
+		}
 	}
 
 	void VertexBufferRenderer::SubmitBatch()
