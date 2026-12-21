@@ -75,6 +75,7 @@ namespace CppProject
 		};
 
 		QHash<IntType, OcclusionQuery*> occlusionQueries;
+		QHash<IntType, BoolType> occlusionHidden;
 		QVector<IntType> pendingOcclusionObjects;
 		OcclusionQuery* activeOcclusionQuery = nullptr;
 		IntType currentOcclusionObject = -1;
