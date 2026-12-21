@@ -99,6 +99,7 @@ namespace CppProject
 		IntType occlusionStage = 0;
 		IntType occlusionTested = 0;
 		IntType occlusionCulled = 0;
+		IntType occlusionAuxCulled = 0;
 		BoolType depthWriteBeforeQueries = false;
 
 		quint64 GetOcclusionKey(const VertexBuffer* buffer) const;
