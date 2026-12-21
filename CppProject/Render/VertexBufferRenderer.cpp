@@ -50,6 +50,12 @@ namespace CppProject
 		if (GFX->shader)
 			texture = GFX->shader->samplerState[0].currentTexId;
 		mix(&texture, sizeof(texture));
+		if (GFX->shader)
+		{
+			const QVector4D& uv = GFX->shader->samplerUvRect[0];
+			const float rect[] = { uv.x(), uv.y(), uv.z(), uv.w() };
+			mix(rect, sizeof(rect));
+		}
 		return hash;
 	}
 
@@ -91,6 +97,7 @@ namespace CppProject
 			occlusionTested = 0;
 			occlusionCulled = 0;
 			occlusionResults.clear();
+			occlusionSceneSignature = 1469598103934665603ull;
 			occlusionUsed.clear();
 			GFX->SetDepthTest(true);
 			GFX->SetDepthWrite(true);
@@ -117,6 +124,31 @@ namespace CppProject
 		occlusionStage = stage;
 	}
 
+	void VertexBufferRenderer::PollOcclusionQuery(OcclusionQuery* query)
+	{
+		if (!query->pending)
+			return;
+
+	#if API_D3D11
+		UINT64 samples = 1;
+		HRESULT result = D3DContext->GetData(query->query, &samples, sizeof(samples), D3D11_ASYNC_GETDATA_DONOTFLUSH);
+		if (result == S_FALSE)
+			return;
+		query->visible = result != S_OK || samples > 0;
+	#else
+		GLuint available = 0;
+		GFX->glGetQueryObjectuiv(query->query, GL_QUERY_RESULT_AVAILABLE, &available);
+		if (!available)
+			return;
+		GLuint samples = 1;
+		GFX->glGetQueryObjectuiv(query->query, GL_QUERY_RESULT, &samples);
+		query->visible = samples > 0;
+		GL_CHECK_ERROR();
+	#endif
+		query->pending = false;
+		query->hasResult = true;
+	}
+
 	void VertexBufferRenderer::ResolveOcclusionQueries()
 	{
 		for (quint64 key : occlusionPending)
@@ -124,34 +156,16 @@ namespace CppProject
 			OcclusionQuery* query = occlusionQueries.value(key, nullptr);
 			if (!query)
 				continue;
-
-			BoolType visible = true;
-		#if API_D3D11
-			// Never stall the render thread. An unavailable result is visible.
-			UINT64 samples = 1;
-			HRESULT result = D3DContext->GetData(query->query, &samples, sizeof(samples), D3D11_ASYNC_GETDATA_DONOTFLUSH);
-			if (result == S_OK)
-				visible = samples > 0;
-		#else
-			GLuint available = 0;
-			GFX->glGetQueryObjectuiv(query->query, GL_QUERY_RESULT_AVAILABLE, &available);
-			if (available)
-			{
-				GLuint samples = 1;
-				GFX->glGetQueryObjectuiv(query->query, GL_QUERY_RESULT, &samples);
-				visible = samples > 0;
-			}
-			GL_CHECK_ERROR();
-		#endif
-			occlusionResults.insert(key, visible);
+			PollOcclusionQuery(query);
+			// A result is valid only for the exact opaque depth scene queried.
+			if (query->hasResult && query->sceneSignature == occlusionSceneSignature)
+				occlusionResults.insert(key, query->visible);
 		}
-
 		occlusionPending.clear();
 
-		// Keep query resources bounded as objects and transforms change.
 		for (auto it = occlusionQueries.begin(); it != occlusionQueries.end();)
 		{
-			if (!occlusionUsed.contains(it.key()))
+			if (!occlusionUsed.contains(it.key()) && !it.value()->pending)
 			{
 			#if API_D3D11
 				releaseAndReset(it.value()->query);
@@ -175,6 +189,14 @@ namespace CppProject
 
 		Mesh<>* mesh = buffer->meshes[0];
 
+		if (occlusionStage == 1)
+		{
+			// Include every submitted occluder and its transform in the depth signature.
+			quint64 key = GetOcclusionKey(buffer);
+			occlusionSceneSignature ^= key;
+			occlusionSceneSignature *= 1099511628211ull;
+		}
+
 		if (occlusionStage == 2)
 		{
 			GFX->SubmitBatch();
@@ -189,6 +211,20 @@ namespace CppProject
 			OcclusionQuery* query = GetOcclusionQuery(key);
 			if (!query)
 				return;
+			PollOcclusionQuery(query);
+			if (query->pending)
+			{
+				occlusionPending.append(key);
+				return;
+			}
+			if (query->hasResult && query->sceneSignature == occlusionSceneSignature)
+			{
+				occlusionResults.insert(key, query->visible);
+				return;
+			}
+			query->sceneSignature = occlusionSceneSignature;
+			query->hasResult = false;
+			query->pending = true;
 		#if API_D3D11
 			D3DContext->Begin(query->query);
 			buffer->Submit(GFX->shader, GFX->matrixM);
