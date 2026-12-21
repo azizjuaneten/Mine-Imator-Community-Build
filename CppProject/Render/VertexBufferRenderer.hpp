@@ -77,14 +77,23 @@ namespace CppProject
 
 		// Query consecutive objects together. A group is hidden only when
 		// the GPU reports zero samples for all of its members.
-		static constexpr IntType OCCLUSION_GROUP_SIZE = 32;
-		static constexpr IntType MAX_OCCLUSION_GROUPS = 64;
+		static constexpr IntType OCCLUSION_GROUP_SIZE = 16;
+		static constexpr IntType MAX_OCCLUSION_GROUPS = 128;
 		QVector<OcclusionQuery*> occlusionQueries;
 		OcclusionQuery* activeOcclusionQuery = nullptr;
 		QVector<quint64> currentOcclusionMembers;
 		IntType occlusionGroupIndex = 0;
 		IntType occlusionMemberCount = 0;
 		bool reuseOcclusionGroup = false;
+		VecType occlusionGroupCenter;
+		IntType occlusionGroupBufferId = -1;
+		RealType occlusionGroupExtent = 0;
+
+		IntType occlusionUnproductiveFrames = 0;
+		IntType occlusionPauseFrames = 0;
+
+		// Periodically retry when the extra passes have not hidden anything.
+		BoolType ShouldRunOcclusion();
 		QHash<quint64, BoolType> occlusionResults;
 		quint64 occlusionSceneSignature = 1469598103934665603ull;
 		IntType occlusionStage = 0;
