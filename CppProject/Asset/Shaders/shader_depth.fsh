@@ -31,7 +31,7 @@ void main()
 	if (uOcclusionMode == 0 && col.a < 0.1)
 		discard;
 	
-	if (uAlphaHash > 0 && (col.a < hash(vec2(hash(vPosition.xy + (uSampleIndex / 255.0)), vPosition.z + (uSampleIndex / 255.0)))))
+	if (uOcclusionMode == 0 && uAlphaHash > 0 && (col.a < hash(vec2(hash(vPosition.xy + (uSampleIndex / 255.0)), vPosition.z + (uSampleIndex / 255.0)))))
 		discard;
 }
 
