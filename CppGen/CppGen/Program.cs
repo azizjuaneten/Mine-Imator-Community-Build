@@ -477,7 +477,6 @@ namespace CppGen
 			}
 			else
 				Console.WriteLine("Success!");
-			Console.ReadKey();
 		}
 
 		public static void ResolveProject()
