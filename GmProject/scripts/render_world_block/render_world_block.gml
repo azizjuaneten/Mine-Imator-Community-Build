@@ -68,6 +68,13 @@ function render_world_block(vbuffer, res, rotate = false, size = undefined, temp
 	{
 		if (!vbuffer_is_empty(vbuffer[e_block_depth.DEPTH0, e_block_vbuffer.NORMAL]))
 			vbuffer_render(vbuffer[e_block_depth.DEPTH0, e_block_vbuffer.NORMAL])
+		// Grass is a tint class. Its opaque texels can also occlude.
+		if (!vbuffer_is_empty(vbuffer[e_block_depth.DEPTH0, e_block_vbuffer.GRASS]))
+		{
+			render_set_uniform_color("uBlendColor", color_multiply(blend, res[0].color_grass), shader_blend_alpha)
+			vbuffer_render(vbuffer[e_block_depth.DEPTH0, e_block_vbuffer.GRASS])
+			render_set_uniform_color("uBlendColor", blend, shader_blend_alpha)
+		}
 		return 0
 	}
 
