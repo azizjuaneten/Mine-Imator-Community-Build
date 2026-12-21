@@ -225,6 +225,11 @@ namespace CppProject
 		return VB ? VB->occlusionTested : 0;
 	}
 
+	IntType occlusion_get_aux_culled()
+	{
+		return VB ? VB->occlusionAuxCulled : 0;
+	}
+
 	IntType occlusion_get_culled()
 	{
 		return VB ? VB->occlusionCulled : 0;
