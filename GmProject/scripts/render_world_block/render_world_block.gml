@@ -61,6 +61,15 @@ function render_world_block(vbuffer, res, rotate = false, size = undefined, temp
 	if (rotate)
 		matrix_world_multiply_pre(matrix_create(point3D(0, size[Y] * block_size, 0), vec3(0, 0, 90), vec3(1)))
 	
+	// Only the normal opaque class can contribute to the occlusion depth.
+	// A texture with any transparency is excluded from the occlusion passes.
+	if (render_mode = e_render_mode.OCCLUSION_DEPTH || render_mode = e_render_mode.OCCLUSION_QUERY)
+	{
+		if (sprite_is_opaque(tex) && !vbuffer_is_empty(vbuffer[e_block_depth.DEPTH0, e_block_vbuffer.NORMAL]))
+			vbuffer_render(vbuffer[e_block_depth.DEPTH0, e_block_vbuffer.NORMAL])
+		return 0
+	}
+
 	#region Depth 0
 	if (!vbuffer_is_empty(vbuffer[e_block_depth.DEPTH0, e_block_vbuffer.NORMAL]))
 		vbuffer_render(vbuffer[e_block_depth.DEPTH0, e_block_vbuffer.NORMAL])
