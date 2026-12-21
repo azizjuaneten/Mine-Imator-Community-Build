@@ -1,5 +1,7 @@
 #include "Bounds.hpp"
 
+#include <cmath>
+
 namespace CppProject
 {
 	Bounds::Bounds(const Heap<Vertex>& vertexData)
@@ -54,7 +56,19 @@ namespace CppProject
 		if (bounds.empty)
 			return;
 
-		for (const VecType& pnt : bounds.GetPoints())
-			AddPoint(transform * pnt);
+		// Transform the center and extents of an affine AABB without
+		// allocating and transforming eight corners for each instance.
+		const RealType cx = (bounds.minPoint.x + bounds.maxPoint.x) * 0.5;
+		const RealType cy = (bounds.minPoint.y + bounds.maxPoint.y) * 0.5;
+		const RealType cz = (bounds.minPoint.z + bounds.maxPoint.z) * 0.5;
+		const RealType ex = (bounds.maxPoint.x - bounds.minPoint.x) * 0.5;
+		const RealType ey = (bounds.maxPoint.y - bounds.minPoint.y) * 0.5;
+		const RealType ez = (bounds.maxPoint.z - bounds.minPoint.z) * 0.5;
+		const VecType center = transform * VecType(cx, cy, cz, 1.0);
+		const RealType x = std::abs(transform.m[0]) * ex + std::abs(transform.m[4]) * ey + std::abs(transform.m[8]) * ez;
+		const RealType y = std::abs(transform.m[1]) * ex + std::abs(transform.m[5]) * ey + std::abs(transform.m[9]) * ez;
+		const RealType z = std::abs(transform.m[2]) * ex + std::abs(transform.m[6]) * ey + std::abs(transform.m[10]) * ez;
+		AddPoint({ center.x - x, center.y - y, center.z - z, 1.0 });
+		AddPoint({ center.x + x, center.y + y, center.z + z, 1.0 });
 	}
 }
