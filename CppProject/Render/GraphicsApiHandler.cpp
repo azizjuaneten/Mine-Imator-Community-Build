@@ -8,6 +8,8 @@
 #include "PrimitiveRenderer.hpp"
 #include "VertexBufferRenderer.hpp"
 
+#include <cmath>
+
 #if API_D3D11
 #include <comdef.h>
 #else
@@ -718,10 +720,29 @@ namespace CppProject
 		frustumUpdate = false;
 	}
 
+	BoolType GraphicsApiHandler::IsSphereVisible(const VecType& center, RealType radius) const
+	{
+		// Unknown or orthographic projections must retain the effect.
+		if (frustumUpdate || matrixP.m[15] != 0.0 || radius < 0.0)
+			return true;
+
+		for (const VecType& plane : frustum)
+		{
+			const RealType distance = plane.x * center.x + plane.y * center.y + plane.z * center.z + plane.w;
+			// Leave a small margin for temporal jitter and rounding.
+			if (distance < -radius - 0.01 - std::abs(distance) * 0.005)
+				return false;
+		}
+		return true;
+	}
+
 	BoolType GraphicsApiHandler::IsVisible(const Bounds& worldBounds) const
 	{
 		if (worldBounds.empty)
 			return false;
+		// Orthographic passes do not update the cached perspective frustum.
+		if (frustumUpdate || matrixP.m[15] != 0.0)
+			return true;
 
 		// For each plane, test the AABB corner furthest along the plane normal.
 		// If even that corner is outside, the entire bounds is outside. This is
@@ -735,7 +756,9 @@ namespace CppProject
 				1.0
 			);
 
-			if (VecType::DotProduct(plane, positiveVertex) <= 0.0)
+			const RealType distance = VecType::DotProduct(plane, positiveVertex);
+			// Retain a margin for camera jitter and floating-point error.
+			if (distance < -0.01 - std::abs(distance) * 0.005)
 				return false;
 		}
 
