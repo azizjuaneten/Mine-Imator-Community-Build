@@ -57,6 +57,9 @@ namespace CppProject
 		// Returns whether the given bounding box in world space is visible.
 		BoolType IsVisible(const Bounds& worldBounds) const;
 
+		// Conservative test for effects whose influence extends beyond their origin.
+		BoolType IsSphereVisible(const VecType& center, RealType radius) const;
+
 		// Submits the last batch of primitives/vertices to the GPU.
 		void SubmitBatch();
 
