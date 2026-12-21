@@ -1,0 +1,87 @@
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/windows-cloud-build]
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 350
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '6.0.x'
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Generate C++ from GML
+        run: |
+          dotnet build CppGen/CppGen/CppGen.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $root = (Get-Location).Path
+          $exe = Join-Path $root 'CppGen/CppGen/bin/Release/net6.0/CppGen.exe'
+          # CppGen calls ReadKey after writing its output. A console is supplied
+          # by a small local change to make the final wait optional in CI.
+          & $exe "$root/GmProject" "$root/CppProject/Generated" "$root/CppProject/Asset/Sprites" "$root/CppProject/Asset/Shaders" "$root/CppGen/gml.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Prepare dependency headers
+        run: |
+          $dev = Join-Path $env:RUNNER_TEMP 'mine-dev'
+          New-Item -ItemType Directory -Force $dev | Out-Null
+          "DEV_DIR=$dev" >> $env:GITHUB_ENV
+          git clone --depth 1 --branch v1.9.2 https://github.com/nih-at/libzip.git "$dev/Libzip/libzip-1.9.2"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git clone --depth 1 --branch VER-2-9-1 https://github.com/freetype/freetype.git "$dev/FreeType/freetype-2.9.1"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git clone --depth 1 --branch n5.0 https://github.com/FFmpeg/FFmpeg.git "$dev/FFmpeg/ffmpeg-5.0"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git clone --depth 1 --branch 1.22.0 https://github.com/kcat/openal-soft.git "$dev/OpenAL/openal-soft-1.22.0"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $avconfig = "$dev/FFmpeg/ffmpeg-5.0/libavutil/avconfig.h"
+          if (!(Test-Path $avconfig)) {
+            "#define AV_HAVE_BIGENDIAN 0`n#define AV_HAVE_FAST_UNALIGNED 1" | Set-Content -Encoding ascii $avconfig
+          }
+      - name: Cache static Qt
+        id: qt-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/mine-dev/Qt/5.15.9/build
+          key: qtbase-5.15.9-static-msvc2022-x64-v1
+      - name: Build static Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        run: |
+          $qt = Join-Path $env:DEV_DIR 'Qt/5.15.9'
+          New-Item -ItemType Directory -Force $qt | Out-Null
+          git clone --depth 1 --branch v5.15.9-lts-lgpl https://github.com/qt/qtbase.git "$qt/qtbase"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Set-Location "$qt/qtbase"
+          & ./configure.bat -prefix "$qt/build" -opensource -confirm-license -release -static -static-runtime -opengl desktop -no-icu -schannel -no-openssl -nomake tests -nomake examples
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          nmake
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          nmake install
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Configure and build Mine-imator
+        run: |
+          cmake -S CppProject -B build -G 'Visual Studio 17 2022' -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build --config Release --parallel 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package executable and data
+        run: |
+          $package = Join-Path (Get-Location) 'package'
+          New-Item -ItemType Directory -Force $package | Out-Null
+          Copy-Item build/Release/Mine-imator.exe $package
+          Copy-Item GmProject/datafiles/* $package -Recurse -Force
+          if (Test-Path Installer/Windows/vcomp140_x64.dll) { Copy-Item Installer/Windows/vcomp140_x64.dll "$package/vcomp140.dll" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mine-imator-Windows-x64
+          path: package/
+          if-no-files-found: error
