@@ -2,6 +2,7 @@ uniform sampler2D uTexture; // static
 
 uniform float uSampleIndex;
 uniform int uAlphaHash;
+uniform int uOcclusionMode;
 
 varying vec3 vPosition;
 varying vec2 vTexCoord;
@@ -25,7 +26,9 @@ void main()
 	
 	vec2 tex = vTexCoord;
 	vec4 col = texture2D(uTexture, tex) * vColor;
-	if (col.a < 0.1)
+	if (uOcclusionMode == 1 && col.a < 1.0)
+		discard;
+	if (uOcclusionMode == 0 && col.a < 0.1)
 		discard;
 	
 	if (uAlphaHash > 0 && (col.a < hash(vec2(hash(vPosition.xy + (uSampleIndex / 255.0)), vPosition.z + (uSampleIndex / 255.0)))))
