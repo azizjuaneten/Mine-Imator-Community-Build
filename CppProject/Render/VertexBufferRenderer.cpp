@@ -44,6 +44,8 @@ namespace CppProject
 
 		mix(&buffer->id, sizeof(buffer->id));
 		mix(GFX->matrixM.m, sizeof(GFX->matrixM.m));
+		// Visibility belongs to this camera and projection.
+		mix(GFX->matrixVP.m, sizeof(GFX->matrixVP.m));
 		IntType texture = -1;
 		if (GFX->shader)
 			texture = GFX->shader->samplerState[0].currentTexId;
