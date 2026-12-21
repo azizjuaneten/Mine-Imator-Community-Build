@@ -77,6 +77,7 @@ namespace CppProject
 		{
 			occlusionTested = 0;
 			occlusionCulled = 0;
+			occlusionAuxCulled = 0;
 			occlusionResults.clear();
 			occlusionSceneSignature = 1469598103934665603ull;
 			occlusionGroupIndex = 0;
@@ -412,12 +413,17 @@ namespace CppProject
 			}
 		}
 
-		if (occlusionStage == 3)
+		// Stage 4 reuses only results matching this camera, projection and
+		// target size. Shadow and secondary-camera passes never enter it.
+		if (occlusionStage == 3 || occlusionStage == 4)
 		{
 			const quint64 key = GetOcclusionKey(buffer);
 			if (occlusionResults.contains(key) && !occlusionResults.value(key))
 			{
-				occlusionCulled++;
+				if (occlusionStage == 3)
+					occlusionCulled++;
+				else
+					occlusionAuxCulled++;
 				return;
 			}
 		}
