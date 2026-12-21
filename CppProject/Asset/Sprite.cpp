@@ -149,8 +149,8 @@ namespace CppProject
 		if (!source->hasAlphaChannel())
 			return opaque;
 
-		// Below 75% opacity, the texture is treated as transparent for this prototype.
-		constexpr uchar MIN_OCCLUDER_ALPHA = 192;
+		// Depth occluders must be fully opaque at every pixel.
+		constexpr uchar MIN_OCCLUDER_ALPHA = 255;
 		const QImage::Format format = source->format();
 		if (format == QImage::Format_RGBA8888 || format == QImage::Format_RGBA8888_Premultiplied)
 		{
