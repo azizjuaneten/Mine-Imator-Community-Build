@@ -22,13 +22,8 @@ jobs:
           arch: x64
       - name: Generate C++ from GML
         run: |
-          dotnet build CppGen/CppGen/CppGen.csproj -c Release
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $root = (Get-Location).Path
-          $exe = Join-Path $root 'CppGen/CppGen/bin/Release/net6.0/CppGen.exe'
-          # CppGen calls ReadKey after writing its output. A console is supplied
-          # by a small local change to make the final wait optional in CI.
-          & $exe "$root/GmProject" "$root/CppProject/Generated" "$root/CppProject/Asset/Sprites" "$root/CppProject/Asset/Shaders" "$root/CppGen/gml.json"
+          dotnet run --project CppGen/CppGen/CppGen.csproj -c Release -- "$root/GmProject" "$root/CppProject/Generated" "$root/CppProject/Asset/Sprites" "$root/CppProject/Asset/Shaders" "$root/CppGen/gml.json"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Prepare dependency headers
         run: |
