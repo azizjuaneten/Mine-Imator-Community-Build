@@ -441,6 +441,7 @@
         "occlusion_set_stage": { "return": "void", "args": [ "int" ] },
         "frustum_sphere_visible": { "return": "bool", "args": [ "real", "real", "real", "real" ] },
         "occlusion_get_tested": { "return": "int", "args": [] },
+        "occlusion_get_aux_culled": { "return": "int", "args": [] },
         "occlusion_get_culled": { "return": "int", "args": [] },
         "http_get_file": { "return": "int", "args": [ "string", "string" ] },
         "http_get": { "return": "int", "args": [ "string" ] },
