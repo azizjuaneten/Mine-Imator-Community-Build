@@ -124,6 +124,9 @@ find_package(Qt5 COMPONENTS Widgets Gui Network REQUIRED)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${Qt5Widgets_EXECUTABLE_COMPILE_FLAGS}")
 add_definitions(${Qt5Widgets_DEFINITIONS})
 set(LIBS ${LIBS} Qt5::Widgets Qt5::Network)
+if (WIN32 AND TARGET Qt5::QWindowsIntegrationPlugin)
+	set(LIBS ${LIBS} Qt5::QWindowsIntegrationPlugin)
+endif()
 
 # Find sprite and shader assets and create a project
 file(GLOB_RECURSE ASSETS RELATIVE "${CMAKE_SOURCE_DIR}" "*.png" "*.vsh" "*.fsh" "*.d3d")
