@@ -345,63 +345,47 @@ namespace CppProject
 			}
 		}
 
-		if (occlusionStage == 2 && objectBounds.empty)
-			return;
-
-		if (occlusionStage == 2)
+		// Submit the depth and query geometry with an explicit world matrix.
+		// The normal batch can defer a draw until a later matrix has been set.
+		// These passes must use the exact transform of this buffer.
+		if (occlusionStage == 1 || occlusionStage == 2)
 		{
-			// Consecutive submissions can include both a visible wall and
-			// objects behind it. Split groups when their world bounds are
-			// spatially separated so the wall cannot keep them visible.
-			const VecType center(
-				(objectBounds.minPoint.x + objectBounds.maxPoint.x) * 0.5,
-				(objectBounds.minPoint.y + objectBounds.maxPoint.y) * 0.5,
-				(objectBounds.minPoint.z + objectBounds.maxPoint.z) * 0.5);
-			const RealType dx = objectBounds.maxPoint.x - center.x;
-			const RealType dy = objectBounds.maxPoint.y - center.y;
-			const RealType dz = objectBounds.maxPoint.z - center.z;
-			const RealType extent = std::sqrt(dx * dx + dy * dy + dz * dz);
-			const VecType viewCenter = GFX->matrixV * VecType(center.x, center.y, center.z, 1.0);
-			if (occlusionMemberCount > 0)
-			{
-				const RealType x = center.x - occlusionGroupCenter.x;
-				const RealType y = center.y - occlusionGroupCenter.y;
-				const RealType z = center.z - occlusionGroupCenter.z;
-				const RealType limit = std::max(1.0, std::min(128.0, std::min(extent, occlusionGroupExtent) * 8.0));
-				const VecType groupView = GFX->matrixV * VecType(occlusionGroupCenter.x, occlusionGroupCenter.y, occlusionGroupCenter.z, 1.0);
-				const RealType depthLimit = std::max(0.5, std::min(extent, occlusionGroupExtent) * 0.5);
-				if (buffer->id != occlusionGroupBufferId ||
-					std::abs(viewCenter.z - groupView.z) > depthLimit || x * x + y * y + z * z > limit * limit)
-				{
-					EndOcclusionGroup();
-					occlusionMemberCount = 0;
-				}
-			}
-			if (occlusionMemberCount == 0)
-			{
-				occlusionGroupCenter = center;
-				occlusionGroupBufferId = buffer->id;
-				occlusionGroupExtent = extent;
-				BeginOcclusionGroup();
-			}
+			if (objectBounds.empty || !GFX->shader || !GFX->shader->IsLoaded())
+				return;
 
-			currentOcclusionMembers.append(GetOcclusionKey(buffer));
-			occlusionMemberCount++;
-			if (activeOcclusionQuery)
-				occlusionTested++;
-			if (activeOcclusionQuery && !reuseOcclusionGroup)
+			GFX->SubmitBatch();
+			GFX->shader->SubmitMatrix(Shader::M, GFX->matrixM);
+
+			if (occlusionStage == 1)
 			{
-				// Draw through the normal batching path while the group query is open.
-			}
-			else
-			{
-				if (occlusionMemberCount == OCCLUSION_GROUP_SIZE)
-				{
-					EndOcclusionGroup();
-					occlusionMemberCount = 0;
-				}
+				buffer->Submit(GFX->shader, GFX->matrixM);
+				GFX->shader->ResetObjects();
 				return;
 			}
+
+			const quint64 key = GetOcclusionKey(buffer);
+			OcclusionQuery* query = GetOcclusionQuery(occlusionGroupIndex++);
+			if (!query)
+				return;
+			query->members.clear();
+			query->members.append(key);
+			query->sceneSignature = occlusionSceneSignature;
+			query->hasResult = false;
+			query->validForPass = true;
+		#if API_D3D11
+			D3DContext->Begin(query->query);
+			buffer->Submit(GFX->shader, GFX->matrixM);
+			D3DContext->End(query->query);
+		#else
+			GFX->glBeginQuery(GL_SAMPLES_PASSED, query->query);
+			buffer->Submit(GFX->shader, GFX->matrixM);
+			GFX->glEndQuery(GL_SAMPLES_PASSED);
+			GL_CHECK_ERROR();
+		#endif
+			GFX->shader->ResetObjects();
+			query->pending = true;
+			occlusionTested++;
+			return;
 		}
 
 		// Stage 4 reuses only results matching this camera, projection and
@@ -418,11 +402,6 @@ namespace CppProject
 				return;
 			}
 		}
-
-		// Multi-mesh buffers must be submitted in full inside a query.
-		const bool queryMultiMesh = occlusionStage == 2 && buffer->meshes.size() > 1;
-		if (queryMultiMesh)
-			SubmitBatch();
 
 		// Max triangles exceeded
 		if (currentBatch->numObjects && currentBatch->mesh.numIndices + mesh->numIndices >= MAX_BATCH_INDICES)
@@ -443,14 +422,6 @@ namespace CppProject
 			currentBatch->mesh.numIndices >= MAX_BATCH_INDICES)
 			SubmitBatch();
 
-		if (queryMultiMesh)
-			SubmitBatch();
-
-		if (occlusionStage == 2 && occlusionMemberCount == OCCLUSION_GROUP_SIZE)
-		{
-			EndOcclusionGroup();
-			occlusionMemberCount = 0;
-		}
 	}
 
 	void VertexBufferRenderer::SubmitBatch()
@@ -464,6 +435,9 @@ namespace CppProject
 		if (currentBatch->numObjects == 1)
 		{
 			VertexBuffer* buffer = FindVertexBuffer(currentBatch->objects[0]);
+			// A later matrix change may have occurred while this draw was queued.
+			// Restore the queued object's transform before submitting its mesh.
+			GFX->shader->SubmitMatrix(Shader::M, currentBatch->matrixM[0]);
 			IntType calls = buffer->Submit(GFX->shader, currentBatch->matrixM[0]);
 			renderCalls += calls;
 			if (calls)
