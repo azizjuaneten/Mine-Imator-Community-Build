@@ -25,8 +25,21 @@ function render_world_tl()
 		return 0
 	
 	// Invisible?
-	if (!render_visible || !tl_get_visible(occlusion_object_hidden(id)))
+	if (!render_visible)
 		return 0
+
+	// Use the timeline's native Hide visibility check for this render only.
+	// Restore the user's setting immediately so other views and shadows retain it.
+	if (occlusion_object_hidden(id))
+	{
+		var previous_hide = hide
+		hide = true
+		var visible_with_hide = tl_get_visible()
+		hide = previous_hide
+
+		if (!visible_with_hide)
+			return 0
+	}
 	
 	// Only render glow effect?
 	if ((glow && only_render_glow) && render_mode != e_render_mode.COLOR_GLOW)

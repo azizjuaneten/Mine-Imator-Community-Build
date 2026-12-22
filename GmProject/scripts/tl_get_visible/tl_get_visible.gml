@@ -1,10 +1,7 @@
 /// tl_get_visible()
 
-function tl_get_visible(occlusion_hidden = false)
+function tl_get_visible()
 {
-	if (occlusion_hidden)
-		return false
-
 	if (render_view_current = null)
 		return true
 	
