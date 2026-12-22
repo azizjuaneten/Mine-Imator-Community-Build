@@ -27,7 +27,9 @@ function render_world_tl()
 	if (render_mode = e_render_mode.OCCLUSION_DEPTH || render_mode = e_render_mode.OCCLUSION_QUERY)
 	{
 		if ((type != e_tl_type.BLOCK && type != e_tl_type.SCENERY) ||
-			value_inherit[e_value.ALPHA] < 1 || wind || wind_terrain || glow || blend_mode != "normal")
+			value_inherit[e_value.ALPHA] < 1 ||
+			((wind || wind_terrain) && app.setting_wind_enable && app.background_wind_strength * value_inherit[e_value.WIND_INFLUENCE] != 0) ||
+			glow || blend_mode != "normal")
 			return 0
 	}
 
