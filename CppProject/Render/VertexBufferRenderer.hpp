@@ -77,8 +77,8 @@ namespace CppProject
 
 		// Query consecutive objects together. A group is hidden only when
 		// the GPU reports zero samples for all of its members.
-		static constexpr IntType OCCLUSION_GROUP_SIZE = 16;
-		static constexpr IntType MAX_OCCLUSION_GROUPS = 128;
+		static constexpr IntType OCCLUSION_GROUP_SIZE = 1;
+		static constexpr IntType MAX_OCCLUSION_GROUPS = 4096;
 		QVector<OcclusionQuery*> occlusionQueries;
 		OcclusionQuery* activeOcclusionQuery = nullptr;
 		QVector<quint64> currentOcclusionMembers;

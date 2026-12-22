@@ -57,13 +57,7 @@ namespace CppProject
 
 	BoolType VertexBufferRenderer::ShouldRunOcclusion()
 	{
-		// Skip expensive depth/query passes briefly if recent passes saved no
-		// draws. Periodic retries allow a changed scene to benefit again.
-		if (occlusionPauseFrames > 0)
-		{
-			--occlusionPauseFrames;
-			return false;
-		}
+		// Keep testing when enabled. Queries are read without waiting for the GPU.
 		return true;
 	}
 
@@ -96,16 +90,6 @@ namespace CppProject
 			depthWriteBeforeQueries = GFX->depthMask;
 			GFX->SetDepthTest(true);
 			GFX->SetDepthWrite(false);
-		}
-		else if (stage == 0 && occlusionStage == 3)
-		{
-			if (occlusionCulled > 0)
-				occlusionUnproductiveFrames = 0;
-			else if (++occlusionUnproductiveFrames >= 3)
-			{
-				occlusionUnproductiveFrames = 0;
-				occlusionPauseFrames = 120;
-			}
 		}
 		else if (stage == 3 || occlusionStage == 2)
 		{
@@ -218,23 +202,27 @@ namespace CppProject
 	{
 		if (!query->pending)
 			return;
-
+		// Diagnostic mode: wait for the current frame's result. This can stall
+		// the GPU and is intended to verify visibility before optimizing it.
+		bool visible = true;
 	#if API_D3D11
 		UINT64 samples = 1;
-		HRESULT result = D3DContext->GetData(query->query, &samples, sizeof(samples), D3D11_ASYNC_GETDATA_DONOTFLUSH);
-		if (result == S_FALSE)
-			return;
-		query->visible = result != S_OK || samples > 0;
+		HRESULT result;
+		do
+		{
+			result = D3DContext->GetData(query->query, &samples, sizeof(samples), 0);
+			if (result == S_FALSE)
+				QThread::yieldCurrentThread();
+		} while (result == S_FALSE);
+		if (result == S_OK)
+			visible = samples > 0;
 	#else
-		GLuint available = 0;
-		GFX->glGetQueryObjectuiv(query->query, GL_QUERY_RESULT_AVAILABLE, &available);
-		if (!available)
-			return;
 		GLuint samples = 1;
 		GFX->glGetQueryObjectuiv(query->query, GL_QUERY_RESULT, &samples);
-		query->visible = samples > 0;
-		GL_CHECK_ERROR();
+		if (glGetError() == GL_NO_ERROR)
+			visible = samples > 0;
 	#endif
+		query->visible = visible;
 		query->pending = false;
 		query->hasResult = true;
 	}
@@ -243,8 +231,10 @@ namespace CppProject
 	{
 		for (OcclusionQuery* query : occlusionQueries)
 		{
+			if (!query->validForPass)
+				continue;
 			PollOcclusionQuery(query);
-			if (query->validForPass && query->hasResult && !query->visible &&
+			if (query->hasResult && !query->pending && !query->visible &&
 				query->sceneSignature == occlusionSceneSignature)
 				for (quint64 key : query->members)
 					occlusionResults.insert(key, false);
@@ -397,7 +387,8 @@ namespace CppProject
 
 			currentOcclusionMembers.append(GetOcclusionKey(buffer));
 			occlusionMemberCount++;
-			occlusionTested++;
+			if (activeOcclusionQuery)
+				occlusionTested++;
 			if (activeOcclusionQuery && !reuseOcclusionGroup)
 			{
 				// Draw through the normal batching path while the group query is open.
