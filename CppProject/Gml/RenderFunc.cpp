@@ -204,21 +204,6 @@ namespace CppProject
 		GFX->SetDepthWrite(enabled);
 	}
 
-	void occlusion_begin_object(IntType id)
-	{
-		if (VB) VB->BeginOcclusionObject(id);
-	}
-
-	void occlusion_end_object()
-	{
-		if (VB) VB->EndOcclusionObject();
-	}
-
-	BoolType occlusion_object_hidden(IntType id)
-	{
-		return VB && VB->OcclusionObjectHidden(id);
-	}
-
 	void occlusion_set_stage(IntType stage)
 	{
 		if (VB)
