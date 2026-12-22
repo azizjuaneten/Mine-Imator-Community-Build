@@ -1,8 +1,7 @@
-/// tl_get_visible([occlusion_hidden])
+/// tl_get_visible()
 
 function tl_get_visible(occlusion_hidden = false)
 {
-	// Temporary camera visibility shares the timeline visibility check.
 	if (occlusion_hidden)
 		return false
 

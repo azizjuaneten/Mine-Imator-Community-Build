@@ -105,10 +105,11 @@ namespace CppProject
 
 	void VertexBufferRenderer::BeginOcclusionObject(IntType id)
 	{
-		if (occlusionStage != 2)
-			return;
-		occlusionObject = id;
-		occlusionObjectParts[id].clear();
+		if (occlusionStage == 2)
+		{
+			occlusionObject = id;
+			occlusionObjectParts[id].clear();
+		}
 	}
 
 	void VertexBufferRenderer::EndOcclusionObject()
@@ -393,7 +394,6 @@ namespace CppProject
 			}
 			if (occlusionStage == 2 && occlusionObject < 0)
 				return;
-
 			GFX->SubmitBatch();
 			GFX->shader->SubmitMatrix(Shader::M, GFX->matrixM);
 			if (occlusionStage == 1)
@@ -402,7 +402,6 @@ namespace CppProject
 				GFX->shader->ResetObjects();
 				return;
 			}
-
 			const quint64 key = GetOcclusionKey(buffer);
 			occlusionObjectParts[occlusionObject].append(key);
 			OcclusionQuery* query = GetOcclusionQuery(occlusionGroupIndex++);
