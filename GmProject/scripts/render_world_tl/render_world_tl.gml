@@ -25,7 +25,7 @@ function render_world_tl()
 		return 0
 	
 	// Invisible?
-	if (!render_visible || occlusion_object_hidden(id))
+	if (!render_visible || !tl_get_visible(occlusion_object_hidden(id)))
 		return 0
 	
 	// Only render glow effect?
