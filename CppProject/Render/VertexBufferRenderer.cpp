@@ -73,6 +73,9 @@ namespace CppProject
 			occlusionCulled = 0;
 			occlusionAuxCulled = 0;
 			occlusionResults.clear();
+			occlusionObjectParts.clear();
+			occlusionInvalidObjects.clear();
+			occlusionObject = -1;
 			occlusionSceneSignature = 1469598103934665603ull;
 			occlusionGroupIndex = 0;
 			occlusionMemberCount = 0;
@@ -98,6 +101,41 @@ namespace CppProject
 			GFX->SetDepthWrite(depthWriteBeforeQueries);
 		}
 		occlusionStage = stage;
+	}
+
+	void VertexBufferRenderer::BeginOcclusionObject(IntType id)
+	{
+		if (occlusionStage != 2)
+			return;
+		occlusionObject = id;
+		occlusionObjectParts[id].clear();
+	}
+
+	void VertexBufferRenderer::EndOcclusionObject()
+	{
+		occlusionObject = -1;
+	}
+
+	BoolType VertexBufferRenderer::IsOcclusionObjectHidden(IntType id)
+	{
+		if (occlusionStage != 3 && occlusionStage != 4)
+			return false;
+		if (occlusionInvalidObjects.contains(id))
+			return false;
+		auto it = occlusionObjectParts.constFind(id);
+		if (it == occlusionObjectParts.constEnd() || it.value().isEmpty())
+			return false;
+		for (quint64 key : it.value())
+		{
+			auto result = occlusionResults.constFind(key);
+			if (result == occlusionResults.constEnd() || result.value())
+				return false;
+		}
+		if (occlusionStage == 3)
+			occlusionCulled++;
+		else
+			occlusionAuxCulled++;
+		return true;
 	}
 
 	VertexBufferRenderer::OcclusionQuery* VertexBufferRenderer::GetOcclusionQuery(IntType index)
@@ -345,17 +383,19 @@ namespace CppProject
 			}
 		}
 
-		// Submit the depth and query geometry with an explicit world matrix.
-		// The normal batch can defer a draw until a later matrix has been set.
-		// These passes must use the exact transform of this buffer.
 		if (occlusionStage == 1 || occlusionStage == 2)
 		{
 			if (objectBounds.empty || !GFX->shader || !GFX->shader->IsLoaded())
+			{
+				if (occlusionStage == 2 && occlusionObject >= 0)
+					occlusionInvalidObjects.insert(occlusionObject);
+				return;
+			}
+			if (occlusionStage == 2 && occlusionObject < 0)
 				return;
 
 			GFX->SubmitBatch();
 			GFX->shader->SubmitMatrix(Shader::M, GFX->matrixM);
-
 			if (occlusionStage == 1)
 			{
 				buffer->Submit(GFX->shader, GFX->matrixM);
@@ -364,9 +404,13 @@ namespace CppProject
 			}
 
 			const quint64 key = GetOcclusionKey(buffer);
+			occlusionObjectParts[occlusionObject].append(key);
 			OcclusionQuery* query = GetOcclusionQuery(occlusionGroupIndex++);
 			if (!query)
+			{
+				occlusionInvalidObjects.insert(occlusionObject);
 				return;
+			}
 			query->members.clear();
 			query->members.append(key);
 			query->sceneSignature = occlusionSceneSignature;
@@ -386,21 +430,6 @@ namespace CppProject
 			query->pending = true;
 			occlusionTested++;
 			return;
-		}
-
-		// Stage 4 reuses only results matching this camera, projection and
-		// target size. Shadow and secondary-camera passes never enter it.
-		if (occlusionStage == 3 || occlusionStage == 4)
-		{
-			const quint64 key = GetOcclusionKey(buffer);
-			if (occlusionResults.contains(key) && !occlusionResults.value(key))
-			{
-				if (occlusionStage == 3)
-					occlusionCulled++;
-				else
-					occlusionAuxCulled++;
-				return;
-			}
 		}
 
 		// Max triangles exceeded

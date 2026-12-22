@@ -95,6 +95,9 @@ namespace CppProject
 		// Periodically retry when the extra passes have not hidden anything.
 		BoolType ShouldRunOcclusion();
 		QHash<quint64, BoolType> occlusionResults;
+		QHash<IntType, QVector<quint64>> occlusionObjectParts;
+		QSet<IntType> occlusionInvalidObjects;
+		IntType occlusionObject = -1;
 		quint64 occlusionSceneSignature = 1469598103934665603ull;
 		IntType occlusionStage = 0;
 		IntType occlusionTested = 0;
@@ -104,6 +107,9 @@ namespace CppProject
 
 		quint64 GetOcclusionKey(const VertexBuffer* buffer) const;
 		OcclusionQuery* GetOcclusionQuery(IntType index);
+		void BeginOcclusionObject(IntType id);
+		void EndOcclusionObject();
+		BoolType IsOcclusionObjectHidden(IntType id);
 		void BeginOcclusionGroup();
 		void EndOcclusionGroup();
 		void ResolveOcclusionQueries();

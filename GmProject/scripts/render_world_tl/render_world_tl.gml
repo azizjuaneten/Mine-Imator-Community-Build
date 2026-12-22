@@ -25,7 +25,7 @@ function render_world_tl()
 		return 0
 	
 	// Invisible?
-	if (!render_visible)
+	if (!render_visible || occlusion_object_hidden(id))
 		return 0
 	
 	// Only render glow effect?
@@ -300,7 +300,25 @@ function render_world_tl()
 			case e_tl_type.BLOCK:
 			{
 				if (type = e_tl_type.BLOCK)
+				{
+					var query_block = false
+					if (render_mode = e_render_mode.OCCLUSION_QUERY && temp.block_vbuffer != null &&
+						value_inherit[e_value.ALPHA] >= 1 && blend_mode = "normal" && !glow &&
+						!((wind || wind_terrain) && app.setting_wind_enable && app.background_wind_strength * value_inherit[e_value.WIND_INFLUENCE] != 0))
+					{
+						query_block = true
+						for (var d = 0; d < e_block_depth.amount; d++)
+							for (var v = 0; v < e_block_vbuffer.amount; v++)
+								if ((d != e_block_depth.DEPTH0 || (v != e_block_vbuffer.NORMAL && v != e_block_vbuffer.GRASS)) &&
+									!vbuffer_is_empty(temp.block_vbuffer[d, v]))
+									query_block = false
+						if (query_block)
+							occlusion_begin_object(id)
+					}
 					render_world_block(temp.block_vbuffer, [render_res_diffuse, render_res_material, render_res_normal], true, temp.block_repeat_enable ? temp.block_repeat : vec3(1), temp)
+					if (query_block)
+						occlusion_end_object()
+				}
 				else if (temp.scenery)
 					render_world_scenery(temp.scenery, [render_res_diffuse, render_res_material, render_res_normal], temp.block_repeat_enable, temp.block_repeat)
 				break
