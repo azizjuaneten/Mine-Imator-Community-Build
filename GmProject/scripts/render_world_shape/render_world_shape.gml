@@ -20,3 +20,15 @@ function render_world_shape(type, vbuf, facecamera, tex)
 	render_set_texture(tex[2], "Normal")
 	vbuffer_render(vbuf)
 }
+
+/// render_world_editable_mesh(vbuffer, textures)
+/// @arg vbuffer
+/// @arg textures
+
+function render_world_editable_mesh(vbuf, tex)
+{
+	render_set_texture(tex[0])
+	render_set_texture(tex[1], "Material")
+	render_set_texture(tex[2], "Normal")
+	vbuffer_render(vbuf)
+}

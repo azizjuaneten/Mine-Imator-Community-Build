@@ -30,6 +30,7 @@ function app_startup_interface_bench()
 	list_item_add("typespblock", e_tl_type.SPECIAL_BLOCK, "", null, icons.BLOCK_SPECIAL, null, bench_click)
 	
 	list_item_add("typeshape", e_tl_type.SHAPE, "", null, icons.SHAPES, null, bench_click)
+	list_item_add("typeeditablemesh", e_tl_type.EDITABLE_MESH, "", null, icons.SHAPES, null, bench_click)
 	list_item_add("typetext", e_tl_type.TEXT, "", null, icons.TEXT, null, bench_click)
 	list_item_add("typepath", e_tl_type.PATH, "", null, icons.PATH, null, bench_click)
 	

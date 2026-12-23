@@ -392,7 +392,8 @@ function enums()
 		CYLINDER,
 		SPHERE,
 		SURFACE,
-		MODEL
+		MODEL,
+		EDITABLE_MESH
 	} // Update app_startup_lists() when adding types
 	
 	// Timeline types
@@ -420,9 +421,10 @@ function enums()
 		AUDIO,
 		PATH,
 		PATH_POINT,
-		
+	
 		LIGHT_SOURCE,
 		SHAPE,
+		EDITABLE_MESH,
 		amount
 	} // Update app_startup_lists() when adding types
 	

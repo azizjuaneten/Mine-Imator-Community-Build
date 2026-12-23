@@ -307,7 +307,8 @@ function app_startup_lists()
 		"cylinder",
 		"sphere",
 		"surface",
-		"model"
+		"model",
+		"editablemesh"
 	)
 	
 	// Timeline types
@@ -336,7 +337,8 @@ function app_startup_lists()
 		"path",
 		"pathpoint",
 		"shape",
-		"lightsource"
+		"lightsource",
+		"editablemesh"
 	)
 	
 	// Resource types

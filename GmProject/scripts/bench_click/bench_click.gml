@@ -74,6 +74,10 @@ function bench_click(type)
 		if (id.type = e_tl_type.SHAPE)
 			temp_update_shape()
 		
+		// Switch to editable mesh
+		if (id.type = e_tl_type.EDITABLE_MESH)
+			temp_update_editable_mesh()
+		
 		// Switch to model
 		if (id.type = e_tl_type.MODEL)
 		{

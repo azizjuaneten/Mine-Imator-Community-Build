@@ -99,9 +99,16 @@ function temp_event_create()
 	shape_smooth = true
 	shape_detail = 32
 	shape_face_camera = false
-	
 
-	
+	// Editable mesh
+	editable_mesh_vbuffer = null
+	editable_mesh_vertices = []
+	editable_mesh_tex = null
+	editable_mesh_tex_material = null
+	editable_mesh_tex_normal = null
+
+
+
 	text_font = null
 	text_3d = false
 	text_face_camera = false
