@@ -488,16 +488,16 @@ function tab_properties_library()
 			}
 			
 			// Mapped
-			if ((temp_edit.type = e_temp_type.CUBE && !temp_edit.shape_custom_mesh) || temp_edit.type = e_temp_type.CONE || temp_edit.type = e_temp_type.CYLINDER)
+			if (temp_edit.type = e_temp_type.CUBE || temp_edit.type = e_temp_type.CONE || temp_edit.type = e_temp_type.CYLINDER)
 			{
 				// Advanced mode only
-				if (setting_advanced_mode)
+				if (setting_advanced_mode || temp_edit.shape_custom_mesh)
 				{
 					tab_control_checkbox()
 					draw_checkbox("libraryshapetexmapped", dx, dy, temp_edit.shape_tex_mapped, action_lib_shape_tex_mapped, "libraryshapetexmappedtip")
 					tab_next()
 					
-					if (temp_edit.shape_tex_mapped)
+					if (setting_advanced_mode && temp_edit.shape_tex_mapped)
 					{
 						tab_control_button_label()
 						
