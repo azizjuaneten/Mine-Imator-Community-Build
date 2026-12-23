@@ -1,0 +1,8 @@
+{
+  "resourceType": "GMScript",
+  "resourceVersion": "1.0",
+  "name": "action_tl_shape_mesh_edit",
+  "isDnD": false,
+  "isCompatibility": false,
+  "parent": { "name": "Position", "path": "folders/Scripts/App/Actions/Timeline/Frame editor/Position.yy", },
+}

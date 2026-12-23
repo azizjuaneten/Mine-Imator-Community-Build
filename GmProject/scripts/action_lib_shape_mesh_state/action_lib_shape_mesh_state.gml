@@ -13,5 +13,7 @@ function action_lib_shape_mesh_state(state)
 	with (temp_edit)
 		temp_update_shape()
 	tab.library.preview.mesh_selected_vertex = -1
+	if (tl_edit != null && tl_edit.temp = temp_edit && view_main.mesh_edit_vertex >= array_length(temp_edit.shape_mesh_vertices))
+		view_main.mesh_edit_vertex = -1
 	tab.library.preview.update = true
 }

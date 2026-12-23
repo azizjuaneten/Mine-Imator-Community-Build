@@ -19,7 +19,8 @@ function view_update_surface(view, cam)
 	else
 		render_low()
 	
-	if (view.gizmos)
+	var mesh_edit_active = (view = view_main && tl_edit != null && tl_edit.temp != null && tl_edit.temp.shape_custom_mesh && tl_edit.temp.shape_edit_mode)
+	if (view.gizmos || mesh_edit_active)
 	{
 		// Selection
 		if (setting_overlay_view_controls && tl_edit_amount > 0)
@@ -65,7 +66,7 @@ function view_update_surface(view, cam)
 				}
 				
 				// Controls
-				if (view.gizmos && setting_overlay_view_controls && tl_edit != null && tl_edit != cam)
+				if ((view.gizmos && setting_overlay_view_controls || mesh_edit_active) && tl_edit != null && tl_edit != cam)
 				{
 					var vis = tl_edit.render_visible;
 					
@@ -75,30 +76,35 @@ function view_update_surface(view, cam)
 					
 					if (vis)
 					{
-						view_control_ratio = 1//max(1, (100 / content_height) * 1.25)
-						
-						if (tl_edit.value_type[e_value_type.TRANSFORM_SCA] && (setting_tool_scale || setting_tool_transform))
-							view_control_scale(view)
-						
-						if (tl_edit.value_type[e_value_type.CAMERA] && tl_edit.value[e_value.CAM_ROTATE])
-							view_control_camera(view)
-						
-						if (tl_edit.value_type[e_value_type.TRANSFORM_POS] && (setting_tool_move || setting_tool_transform))
-							view_control_move(view)
-						
-						if (tl_edit.value_type[e_value_type.TRANSFORM_ROT] && (setting_tool_rotate || setting_tool_transform))
-							view_control_rotate(view)
-						
-						if (tl_edit.value_type[e_value_type.TRANSFORM_BEND] && setting_tool_bend)
-							view_control_bend(view)
-						
+						if (mesh_edit_active)
+							view_shape_edit_mesh(view, tl_edit)
+						else
+						{
+							view_control_ratio = 1//max(1, (100 / content_height) * 1.25)
+
+							if (tl_edit.value_type[e_value_type.TRANSFORM_SCA] && (setting_tool_scale || setting_tool_transform))
+								view_control_scale(view)
+
+							if (tl_edit.value_type[e_value_type.CAMERA] && tl_edit.value[e_value.CAM_ROTATE])
+								view_control_camera(view)
+
+							if (tl_edit.value_type[e_value_type.TRANSFORM_POS] && (setting_tool_move || setting_tool_transform))
+								view_control_move(view)
+
+							if (tl_edit.value_type[e_value_type.TRANSFORM_ROT] && (setting_tool_rotate || setting_tool_transform))
+								view_control_rotate(view)
+
+							if (tl_edit.value_type[e_value_type.TRANSFORM_BEND] && setting_tool_bend)
+								view_control_bend(view)
+						}
+
 						view.control_mouseon_last = view.control_mouseon
 						view.control_mouseon = null
 						
 						if (window_busy = "rendercontrol" && view_control_edit_view = view)
 							app_mouse_wrap(content_x, content_y, content_width, content_height)
 						
-						if (!tl_edit.world_pos_2d_error && tl_edit.value_type[e_value_type.TRANSFORM_POS])
+						if (tl_edit != null && !tl_edit.world_pos_2d_error && tl_edit.value_type[e_value_type.TRANSFORM_POS])
 							draw_circle_ext(tl_edit.world_pos_2d[X] + 1, tl_edit.world_pos_2d[Y] + 1, 6, false, 64, c_white, 1)
 					}
 				}

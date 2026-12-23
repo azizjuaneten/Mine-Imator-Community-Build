@@ -76,8 +76,6 @@ function temp_copy(to)
 	to.shape_tex_material = shape_tex_material
 	to.shape_tex_normal = shape_tex_normal
 	to.shape_tex_mapped = shape_tex_mapped
-	if (to.shape_custom_mesh)
-		to.shape_tex_mapped = false
 	to.shape_tex_hoffset = shape_tex_hoffset
 	to.shape_tex_voffset = shape_tex_voffset
 	to.shape_tex_hrepeat = shape_tex_hrepeat

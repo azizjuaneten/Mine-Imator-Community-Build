@@ -38,8 +38,6 @@ function preview_draw(preview, xx, yy, width, height)
 		playbutton = false
 		isplaying = false
 		is3d = true
-		if (preview.select.object_index = obj_template && preview.select.type = e_temp_type.CUBE && preview.select.shape_custom_mesh && preview.select.shape_edit_mode)
-			editmesh = true
 	}
 	
 	if ((preview.select.type = e_temp_type.PARTICLE_SPAWNER && app_mouse_box(xx + width - 44, yy + height - 44, 36, 36)) ||
