@@ -5,7 +5,18 @@
 function temp_copy(to)
 {
 	if (id = app.bench_settings && type = e_tl_type.SHAPE)
-		to.type = e_temp_type.CUBE + shape_type
+	{
+		if (shape_type = e_shape_type.EDITABLE_CUBE)
+		{
+			to.type = e_temp_type.CUBE
+			to.shape_custom_mesh = true
+			var default_mesh = editable_cube_default_mesh()
+			to.shape_mesh_vertices = array_copy_1d(default_mesh[0])
+			to.shape_mesh_faces = array_copy_1d(default_mesh[1])
+		}
+		else
+			to.type = e_temp_type.CUBE + shape_type
+	}
 	else
 		to.type = type
 	
@@ -65,6 +76,8 @@ function temp_copy(to)
 	to.shape_tex_material = shape_tex_material
 	to.shape_tex_normal = shape_tex_normal
 	to.shape_tex_mapped = shape_tex_mapped
+	if (to.shape_custom_mesh)
+		to.shape_tex_mapped = false
 	to.shape_tex_hoffset = shape_tex_hoffset
 	to.shape_tex_voffset = shape_tex_voffset
 	to.shape_tex_hrepeat = shape_tex_hrepeat
@@ -76,6 +89,12 @@ function temp_copy(to)
 	to.shape_smooth = shape_smooth
 	to.shape_detail = shape_detail
 	to.shape_face_camera = shape_face_camera
+	if (shape_custom_mesh)
+	{
+		to.shape_custom_mesh = true
+		to.shape_mesh_vertices = array_copy_1d(shape_mesh_vertices)
+		to.shape_mesh_faces = array_copy_1d(shape_mesh_faces)
+	}
 	
 	to.text_font = text_font
 	to.text_3d = text_3d

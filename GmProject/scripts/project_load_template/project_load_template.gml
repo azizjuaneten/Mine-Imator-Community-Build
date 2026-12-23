@@ -292,6 +292,39 @@ function project_load_template(map)
 				shape_smooth = value_get_real(shapemap[?"smooth"], shape_smooth)
 				shape_detail = value_get_real(shapemap[?"detail"], shape_detail)
 				shape_face_camera = value_get_real(shapemap[?"face_camera"], shape_face_camera)
+				shape_custom_mesh = value_get_real(shapemap[?"editable_mesh"], false)
+				if (shape_custom_mesh)
+				{
+					var vertex_list = shapemap[?"mesh_vertices"]
+					var face_list = shapemap[?"mesh_faces"]
+					shape_mesh_vertices = []
+					shape_mesh_faces = []
+					if (ds_list_valid(vertex_list))
+					{
+						for (var vi = 0; vi < ds_list_size(vertex_list); vi++)
+							array_add(shape_mesh_vertices, value_get_point3D(vertex_list[|vi], point3D(0, 0, 0)))
+					}
+					if (ds_list_valid(face_list))
+					{
+						for (var fi = 0; fi < ds_list_size(face_list); fi++)
+						{
+							var raw_face = face_list[|fi]
+							var loaded_face = []
+							if (ds_list_valid(raw_face))
+								for (var fv = 0; fv < ds_list_size(raw_face); fv++)
+									array_add(loaded_face, raw_face[|fv])
+							else if (is_array(raw_face))
+								loaded_face = array_copy_1d(raw_face)
+							array_add(shape_mesh_faces, loaded_face)
+						}
+					}
+					if (array_length(shape_mesh_vertices) < 4 || array_length(shape_mesh_faces) = 0)
+					{
+						var default_mesh = editable_cube_default_mesh()
+						shape_mesh_vertices = default_mesh[0]
+						shape_mesh_faces = default_mesh[1]
+					}
+				}
 				
 				// Bugfix for types that don't support tex mapping
 				if (type != e_temp_type.CUBE && type != e_temp_type.CYLINDER && type != e_temp_type.CONE)

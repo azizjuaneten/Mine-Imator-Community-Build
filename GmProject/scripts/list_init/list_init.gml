@@ -409,7 +409,12 @@ function list_init(name)
 		case "benchshapetype":
 		{
 			for (var i = 0; i < e_shape_type.amount; i++)
-				menu_add_item(i, text_get("type" + tl_type_name_list[|e_tl_type.CUBE + i]))
+			{
+				if (i = e_shape_type.EDITABLE_CUBE)
+					menu_add_item(i, text_get("typeeditablecube"))
+				else
+					menu_add_item(i, text_get("type" + tl_type_name_list[|e_tl_type.CUBE + i]))
+			}
 			
 			break
 		}

@@ -144,6 +144,15 @@ function project_save_template()
 				json_save_var_bool("smooth", shape_smooth)
 				json_save_var("detail", shape_detail)
 				json_save_var_bool("face_camera", shape_face_camera)
+				json_save_var_bool("editable_mesh", shape_custom_mesh)
+				if (shape_custom_mesh)
+				{
+					var mesh_save_vertices = []
+					for (var vi = 0; vi < array_length(shape_mesh_vertices); vi++)
+						array_add(mesh_save_vertices, point3D(shape_mesh_vertices[vi][X], shape_mesh_vertices[vi][Z], shape_mesh_vertices[vi][Y]))
+					json_save_var("mesh_vertices", mesh_save_vertices)
+					json_save_var("mesh_faces", shape_mesh_faces)
+				}
 			json_save_object_done()
 		}
 		else if (type = e_temp_type.TEXT)

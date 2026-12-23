@@ -528,6 +528,7 @@
 		"particles": "Particle spawner",
 		"text": "Text",
 		"cube": "Cube",
+		"editablecube": "Editable Cube",
 		"sphere": "Sphere",
 		"cone": "Cone",
 		"cylinder": "Cylinder",
@@ -2729,7 +2730,9 @@
 			"invert": "Invert",
 			"smooth": "Smooth",
 			"detail": "Detail",
-			"facecamera": "Face camera"
+			"facecamera": "Face camera",
+			"meshedit": "Edit vertices",
+			"meshedittip": "Drag a corner to move it. Double-click an edge to add a movable corner."
 		},
 		"model": "Model",
 		"modeltex": "Texture",

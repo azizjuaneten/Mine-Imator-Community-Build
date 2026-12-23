@@ -5,6 +5,11 @@ function preview_event_create()
 {
 	select = null
 	surface = null
+	edit_projection = null
+	mesh_drag_vertex = -1
+	mesh_drag_start = point3D(0, 0, 0)
+	mesh_drag_mouse_x = 0
+	mesh_drag_mouse_y = 0
 	
 	mouseon_prev = false
 	

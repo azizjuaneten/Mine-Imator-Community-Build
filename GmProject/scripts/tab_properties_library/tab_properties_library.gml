@@ -429,6 +429,13 @@ function tab_properties_library()
 		case e_temp_type.SPHERE: 
 		case e_temp_type.SURFACE: // Shapes
 		{
+			if (temp_edit.shape_custom_mesh)
+			{
+				tab_control_checkbox()
+				draw_checkbox("libraryshapemeshedit", dx, dy, temp_edit.shape_edit_mode, action_lib_shape_mesh_edit, "libraryshapemeshedittip")
+				tab_next()
+			}
+
 			// Texture
 			var text, sprite;
 			sprite = null
@@ -481,7 +488,7 @@ function tab_properties_library()
 			}
 			
 			// Mapped
-			if (temp_edit.type = e_temp_type.CUBE || temp_edit.type = e_temp_type.CONE || temp_edit.type = e_temp_type.CYLINDER)
+			if ((temp_edit.type = e_temp_type.CUBE && !temp_edit.shape_custom_mesh) || temp_edit.type = e_temp_type.CONE || temp_edit.type = e_temp_type.CYLINDER)
 			{
 				// Advanced mode only
 				if (setting_advanced_mode)

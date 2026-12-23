@@ -99,6 +99,14 @@ function temp_event_create()
 	shape_smooth = true
 	shape_detail = 32
 	shape_face_camera = false
+	shape_custom_mesh = false
+	shape_mesh_vertices = []
+	shape_mesh_faces = []
+	shape_edit_mode = false
+	shape_mesh_drag_vertex = -1
+	shape_mesh_drag_start = []
+	shape_mesh_drag_mouse_x = 0
+	shape_mesh_drag_mouse_y = 0
 	
 
 	
