@@ -9,5 +9,6 @@ function type_has_wind(type)
 			type = e_temp_type.TEXT || 
 			type = e_temp_type.BODYPART ||
 			type = e_tl_type.PATH ||
-			type_is_shape(type))
+			type_is_shape(type) ||
+			type = e_temp_type.EDITABLE_MESH)
 }

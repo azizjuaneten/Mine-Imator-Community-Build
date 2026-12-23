@@ -68,6 +68,17 @@ function tab_frame_editor_texture()
 				break // Text doesn't use textures
 			}
 			
+			case e_tl_type.EDITABLE_MESH:
+			{
+				name = "frameeditoreditmeshtex"
+				with (tl_edit.temp)
+					texobj = temp_get_shape_texobj(tl_edit.value[e_value.TEXTURE_OBJ])
+				
+				if (texobj != null && texobj.type != e_tl_type.CAMERA) // Don't preview cameras
+					tex = texobj.texture
+				break
+			}
+			
 			default: // Shapes
 			{
 				name = "frameeditorshapetex"
