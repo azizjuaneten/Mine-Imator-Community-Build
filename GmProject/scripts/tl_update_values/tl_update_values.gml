@@ -407,6 +407,14 @@ function tl_update_values()
 		tl_update_values_ease(e_value.TEXTURE_NORMAL_OBJ)
 	}
 	
+	// Editable Mesh
+	if (value_type[e_value_type.EDITABLE_MESH])
+	{
+		tl_update_values_ease(e_value.TEXTURE_OBJ)
+		tl_update_values_ease(e_value.TEXTURE_MATERIAL_OBJ)
+		tl_update_values_ease(e_value.TEXTURE_NORMAL_OBJ)
+	}
+	
 	// Visible
 	tl_update_values_ease(e_value.VISIBLE)
 	

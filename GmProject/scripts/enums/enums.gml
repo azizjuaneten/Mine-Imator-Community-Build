@@ -120,6 +120,7 @@ function enums()
 		AUDIO,
 		ITEM,
 		PATH,
+		EDITABLE_MESH,
 		amount
 	}
 	
