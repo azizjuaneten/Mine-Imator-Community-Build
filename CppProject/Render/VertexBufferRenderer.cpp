@@ -2,11 +2,13 @@
 
 #include "AppHandler.hpp"
 #include "Asset/Shader.hpp"
+#include "Asset/Surface.hpp"
 #include "Asset/VertexBuffer.hpp"
 #include "GraphicsApiHandler.hpp"
 
 #include <QThread>
 #include <cstring>
+#include <cmath>
 
 namespace CppProject
 {
@@ -44,17 +46,105 @@ namespace CppProject
 
 		mix(&buffer->id, sizeof(buffer->id));
 		mix(GFX->matrixM.m, sizeof(GFX->matrixM.m));
-		IntType texture = -1;
-		if (GFX->shader && GFX->shader->samplerState.size())
-			texture = GFX->shader->samplerState[0].currentTexId;
-		mix(&texture, sizeof(texture));
+		// Visibility belongs to this camera and projection.
+		mix(GFX->matrixVP.m, sizeof(GFX->matrixVP.m));
+		const int width = GFX->surface ? GFX->surface->size.width() : 0;
+		const int height = GFX->surface ? GFX->surface->size.height() : 0;
+		mix(&width, sizeof(width));
+		mix(&height, sizeof(height));
 		return hash;
 	}
 
-	VertexBufferRenderer::OcclusionQuery* VertexBufferRenderer::GetOcclusionQuery(quint64 key)
+	BoolType VertexBufferRenderer::ShouldRunOcclusion()
 	{
-		if (OcclusionQuery* existing = occlusionQueries.value(key, nullptr))
-			return existing;
+		// Keep testing when enabled. Queries are read without waiting for the GPU.
+		return true;
+	}
+
+	void VertexBufferRenderer::SetOcclusionStage(IntType stage)
+	{
+		if (stage == occlusionStage)
+			return;
+
+		GFX->SubmitBatch();
+		if (stage == 1)
+		{
+			occlusionTested = 0;
+			occlusionCulled = 0;
+			occlusionAuxCulled = 0;
+			occlusionResults.clear();
+			occlusionObjectParts.clear();
+			occlusionInvalidObjects.clear();
+			occlusionObject = -1;
+			occlusionSceneSignature = 1469598103934665603ull;
+			occlusionGroupIndex = 0;
+			occlusionMemberCount = 0;
+			currentOcclusionMembers.clear();
+			for (OcclusionQuery* query : occlusionQueries)
+				query->validForPass = false;
+			GFX->SetDepthTest(true);
+			GFX->SetDepthWrite(true);
+		}
+		else if (stage == 2)
+		{
+			occlusionGroupIndex = 0;
+			occlusionMemberCount = 0;
+			currentOcclusionMembers.clear();
+			depthWriteBeforeQueries = GFX->depthMask;
+			GFX->SetDepthTest(true);
+			GFX->SetDepthWrite(false);
+		}
+		else if (stage == 3 || occlusionStage == 2)
+		{
+			EndOcclusionGroup();
+			ResolveOcclusionQueries();
+			GFX->SetDepthWrite(depthWriteBeforeQueries);
+		}
+		occlusionStage = stage;
+	}
+
+	void VertexBufferRenderer::BeginOcclusionObject(IntType id)
+	{
+		if (occlusionStage == 2)
+		{
+			occlusionObject = id;
+			occlusionObjectParts[id].clear();
+		}
+	}
+
+	void VertexBufferRenderer::EndOcclusionObject()
+	{
+		occlusionObject = -1;
+	}
+
+	BoolType VertexBufferRenderer::IsOcclusionObjectHidden(IntType id)
+	{
+		if (occlusionStage != 3 && occlusionStage != 4)
+			return false;
+		if (occlusionInvalidObjects.contains(id))
+			return false;
+		auto it = occlusionObjectParts.constFind(id);
+		if (it == occlusionObjectParts.constEnd() || it.value().isEmpty())
+			return false;
+		for (quint64 key : it.value())
+		{
+			auto result = occlusionResults.constFind(key);
+			if (result == occlusionResults.constEnd() || result.value())
+				return false;
+		}
+		if (occlusionStage == 3)
+			occlusionCulled++;
+		else
+			occlusionAuxCulled++;
+		return true;
+	}
+
+	VertexBufferRenderer::OcclusionQuery* VertexBufferRenderer::GetOcclusionQuery(IntType index)
+	{
+		if (index < occlusionQueries.size())
+			return occlusionQueries[index];
+		if (index >= MAX_OCCLUSION_GROUPS)
+			return nullptr;
 
 		OcclusionQuery* query = new OcclusionQuery;
 	#if API_D3D11
@@ -73,97 +163,120 @@ namespace CppProject
 			return nullptr;
 		}
 	#endif
-		occlusionQueries.insert(key, query);
+		occlusionQueries.append(query);
 		return query;
 	}
 
-	void VertexBufferRenderer::SetOcclusionStage(IntType stage)
+	void VertexBufferRenderer::BeginOcclusionGroup()
 	{
-		// Stage values: 0 off, 1 opaque depth, 2 query, 3 consume query results.
-		if (stage == occlusionStage)
+		currentOcclusionMembers.clear();
+		reuseOcclusionGroup = false;
+		activeOcclusionQuery = GetOcclusionQuery(occlusionGroupIndex++);
+		if (!activeOcclusionQuery)
 			return;
 
-		GFX->SubmitBatch();
-		if (stage == 1)
+		PollOcclusionQuery(activeOcclusionQuery);
+		if (activeOcclusionQuery->pending)
 		{
-			occlusionTested = 0;
-			occlusionCulled = 0;
-			occlusionResults.clear();
-			occlusionUsed.clear();
-			GFX->SetDepthTest(true);
-			GFX->SetDepthWrite(true);
-		}
-		else if (stage == 2)
-		{
-			occlusionPending.clear();
-			occlusionUsed.clear();
-			depthWriteBeforeQueries = GFX->depthMask;
-			GFX->SetDepthTest(true);
-			GFX->SetDepthWrite(false);
-		}
-		else if (stage == 3)
-		{
-			ResolveOcclusionQueries();
-			GFX->SetDepthWrite(depthWriteBeforeQueries);
-		}
-		else if (occlusionStage == 2)
-		{
-			ResolveOcclusionQueries();
-			GFX->SetDepthWrite(depthWriteBeforeQueries);
+			activeOcclusionQuery = nullptr;
+			return;
 		}
 
-		occlusionStage = stage;
+		// A stable scene can reuse a completed group without any GPU work.
+		if (activeOcclusionQuery->hasResult &&
+			activeOcclusionQuery->sceneSignature == occlusionSceneSignature)
+		{
+			reuseOcclusionGroup = true;
+			return;
+		}
+
+		GFX->SubmitBatch();
+		activeOcclusionQuery->members.clear();
+		activeOcclusionQuery->sceneSignature = occlusionSceneSignature;
+		activeOcclusionQuery->hasResult = false;
+	#if API_D3D11
+		D3DContext->Begin(activeOcclusionQuery->query);
+	#else
+		GFX->glBeginQuery(GL_SAMPLES_PASSED, activeOcclusionQuery->query);
+	#endif
+	}
+
+	void VertexBufferRenderer::EndOcclusionGroup()
+	{
+		if (activeOcclusionQuery)
+		{
+			if (reuseOcclusionGroup)
+			{
+				// Never apply a group result to a different list of instances.
+				if (activeOcclusionQuery->members == currentOcclusionMembers)
+				{
+					activeOcclusionQuery->validForPass = true;
+					if (!activeOcclusionQuery->visible)
+						for (quint64 key : currentOcclusionMembers)
+							occlusionResults.insert(key, false);
+				}
+				else
+					activeOcclusionQuery->hasResult = false;
+			}
+			else
+			{
+				GFX->SubmitBatch();
+			#if API_D3D11
+				D3DContext->End(activeOcclusionQuery->query);
+			#else
+				GFX->glEndQuery(GL_SAMPLES_PASSED);
+				GL_CHECK_ERROR();
+			#endif
+				activeOcclusionQuery->members = currentOcclusionMembers;
+				activeOcclusionQuery->validForPass = true;
+				activeOcclusionQuery->pending = true;
+			}
+		}
+		activeOcclusionQuery = nullptr;
+		reuseOcclusionGroup = false;
+		currentOcclusionMembers.clear();
+	}
+
+	void VertexBufferRenderer::PollOcclusionQuery(OcclusionQuery* query)
+	{
+		if (!query->pending)
+			return;
+		// Diagnostic mode: wait for the current frame's result. This can stall
+		// the GPU and is intended to verify visibility before optimizing it.
+		bool visible = true;
+	#if API_D3D11
+		UINT64 samples = 1;
+		HRESULT result;
+		do
+		{
+			result = D3DContext->GetData(query->query, &samples, sizeof(samples), 0);
+			if (result == S_FALSE)
+				QThread::yieldCurrentThread();
+		} while (result == S_FALSE);
+		if (result == S_OK)
+			visible = samples > 0;
+	#else
+		GLuint samples = 1;
+		GFX->glGetQueryObjectuiv(query->query, GL_QUERY_RESULT, &samples);
+		if (glGetError() == GL_NO_ERROR)
+			visible = samples > 0;
+	#endif
+		query->visible = visible;
+		query->pending = false;
+		query->hasResult = true;
 	}
 
 	void VertexBufferRenderer::ResolveOcclusionQueries()
 	{
-		for (quint64 key : occlusionPending)
+		for (OcclusionQuery* query : occlusionQueries)
 		{
-			OcclusionQuery* query = occlusionQueries.value(key, nullptr);
-			if (!query)
+			if (!query->validForPass)
 				continue;
-
-			BoolType visible = true;
-		#if API_D3D11
-			UINT64 samples = 1;
-			HRESULT result;
-			do
-			{
-				result = D3DContext->GetData(query->query, &samples, sizeof(samples), 0);
-				if (result == S_FALSE)
-					QThread::yieldCurrentThread();
-			} while (result == S_FALSE);
-			if (SUCCEEDED(result))
-				visible = samples > 0;
-			else
-				D3DCheckError(result);
-		#else
-			GLuint samples = 1;
-			GFX->glGetQueryObjectuiv(query->query, GL_QUERY_RESULT, &samples);
-			visible = samples > 0;
-			GL_CHECK_ERROR();
-		#endif
-			occlusionResults.insert(key, visible);
-		}
-
-		occlusionPending.clear();
-
-		// Keep query resources bounded as objects and transforms change.
-		for (auto it = occlusionQueries.begin(); it != occlusionQueries.end();)
-		{
-			if (!occlusionUsed.contains(it.key()))
-			{
-			#if API_D3D11
-				releaseAndReset(it.value()->query);
-			#else
-				if (it.value()->query)
-					GFX->glDeleteQueries(1, &it.value()->query);
-			#endif
-				delete it.value();
-				it = occlusionQueries.erase(it);
-			}
-			else
-				++it;
+			PollOcclusionQuery(query);
+			if (query->hasResult && !query->pending && !query->visible &&
+				query->sceneSignature == occlusionSceneSignature)
+				for (quint64 key : query->members)
+					occlusionResults.insert(key, false);
 		}
 	}
 
@@ -175,20 +288,133 @@ namespace CppProject
 
 		Mesh<>* mesh = buffer->meshes[0];
 
-		if (occlusionStage == 2)
+		// Cull this object's full bounds before it joins a shared batch.
+		// Per-member testing prevents off-screen objects being kept by a visible neighbor.
+		Bounds objectBounds;
+		for (Mesh<>* objectMesh : buffer->meshes)
+			objectBounds.AddBounds(objectMesh->bounds, GFX->matrixM);
+		if (!objectBounds.empty && !GFX->IsVisible(objectBounds))
+			return;
+
+
+		if (occlusionStage == 1)
 		{
+			// Include every submitted occluder and its transform in the depth signature.
+			quint64 key = GetOcclusionKey(buffer);
+			occlusionSceneSignature ^= key;
+			occlusionSceneSignature *= 1099511628211ull;
+
+			// The depth pass also depends on texture sampling and shader state.
+			// Keep these out of the instance key, since the color shader can
+			// bind the same geometry differently.
+			auto mixDepth = [this](const void* data, size_t size)
+			{
+				const uchar* bytes = static_cast<const uchar*>(data);
+				for (size_t i = 0; i < size; i++)
+				{
+					occlusionSceneSignature ^= bytes[i];
+					occlusionSceneSignature *= 1099511628211ull;
+				}
+			};
+			mixDepth(&GFX->culling, sizeof(GFX->culling));
+			mixDepth(&GFX->cullFront, sizeof(GFX->cullFront));
+			Shader* shader = GFX->shader;
+			if (shader)
+			{
+				const IntType sampler = shader->GetSamplerIndex("uTexture");
+				if (sampler >= 0)
+				{
+					const auto& state = shader->samplerState[sampler];
+					mixDepth(&state.currentTexId, sizeof(state.currentTexId));
+					mixDepth(&state.filter, sizeof(state.filter));
+					mixDepth(&state.mipMap, sizeof(state.mipMap));
+					const QVector4D& uv = shader->samplerUvRect[sampler];
+					const float rect[] = { uv.x(), uv.y(), uv.z(), uv.w() };
+					mixDepth(rect, sizeof(rect));
+				}
+
+				// Include the per-object values that affect depth coverage.
+				const char* names[] = {
+					"uBlendColor", "uTextureOffset", "uTAAMatrix",
+					"uWindEnable", "uWindTerrain", "uWindStrength",
+					"uWindDirectionalStrength", "uWindSpeed", "uWindDirection",
+					"uWindDirectionalSpeed"
+				};
+				for (const char* name : names)
+				{
+					const IntType index = shader->GetUniformIndex(name);
+					auto it = shader->uniforms.constFind(index);
+					if (it == shader->uniforms.constEnd())
+						continue;
+					const Shader::UniformState& uniform = it.value();
+					const char* data = uniform.isStatic ? shader->staticBufferData : shader->batchBufferData;
+					if (data && !uniform.isStatic)
+						data += shader->batchBufferObjectIndex * shader->batchBufferObjectSize;
+					if (data)
+						mixDepth(data + uniform.bufferOffset, uniform.totalBufferSize);
+				}
+
+				// Time affects coverage only while the vertex shader moves geometry.
+				const IntType strengthIndex = shader->GetUniformIndex("uWindStrength");
+				auto strengthIt = shader->uniforms.constFind(strengthIndex);
+				if (strengthIt != shader->uniforms.constEnd())
+				{
+					const Shader::UniformState& strength = strengthIt.value();
+					const char* data = strength.isStatic ? shader->staticBufferData : shader->batchBufferData;
+					if (data && !strength.isStatic)
+						data += shader->batchBufferObjectIndex * shader->batchBufferObjectSize;
+					float value = 0.0f;
+					if (data)
+						memcpy(&value, data + strength.bufferOffset, sizeof(value));
+					if (value != 0.0f)
+					{
+						const IntType timeIndex = shader->GetUniformIndex("uTime");
+						auto timeIt = shader->uniforms.constFind(timeIndex);
+						if (timeIt != shader->uniforms.constEnd())
+						{
+							const Shader::UniformState& time = timeIt.value();
+							const char* timeData = time.isStatic ? shader->staticBufferData : shader->batchBufferData;
+							if (timeData && !time.isStatic)
+								timeData += shader->batchBufferObjectIndex * shader->batchBufferObjectSize;
+							if (timeData)
+								mixDepth(timeData + time.bufferOffset, time.totalBufferSize);
+						}
+					}
+				}
+			}
+		}
+
+		if (occlusionStage == 1 || occlusionStage == 2)
+		{
+			if (objectBounds.empty || !GFX->shader || !GFX->shader->IsLoaded())
+			{
+				if (occlusionStage == 2 && occlusionObject >= 0)
+					occlusionInvalidObjects.insert(occlusionObject);
+				return;
+			}
+			if (occlusionStage == 2 && occlusionObject < 0)
+				return;
 			GFX->SubmitBatch();
+			GFX->shader->SubmitMatrix(Shader::M, GFX->matrixM);
+			if (occlusionStage == 1)
+			{
+				buffer->Submit(GFX->shader, GFX->matrixM);
+				GFX->shader->ResetObjects();
+				return;
+			}
 			const quint64 key = GetOcclusionKey(buffer);
-			occlusionUsed.insert(key);
-
-			// The same mesh/transform can be queried only once: depth writes are
-			// disabled during this pass, so duplicate queries would be identical.
-			if (occlusionResults.contains(key) || occlusionPending.contains(key))
-				return;
-
-			OcclusionQuery* query = GetOcclusionQuery(key);
+			occlusionObjectParts[occlusionObject].append(key);
+			OcclusionQuery* query = GetOcclusionQuery(occlusionGroupIndex++);
 			if (!query)
+			{
+				occlusionInvalidObjects.insert(occlusionObject);
 				return;
+			}
+			query->members.clear();
+			query->members.append(key);
+			query->sceneSignature = occlusionSceneSignature;
+			query->hasResult = false;
+			query->validForPass = true;
 		#if API_D3D11
 			D3DContext->Begin(query->query);
 			buffer->Submit(GFX->shader, GFX->matrixM);
@@ -199,28 +425,11 @@ namespace CppProject
 			GFX->glEndQuery(GL_SAMPLES_PASSED);
 			GL_CHECK_ERROR();
 		#endif
-			occlusionPending.append(key);
+			GFX->shader->ResetObjects();
+			query->pending = true;
 			occlusionTested++;
 			return;
 		}
-
-		if (occlusionStage == 3)
-		{
-			const quint64 key = GetOcclusionKey(buffer);
-			if (occlusionResults.contains(key) && !occlusionResults.value(key))
-			{
-				occlusionCulled++;
-				return;
-			}
-		}
-
-		// Cull this object's full bounds before it joins a shared batch.
-		// Per-member testing prevents off-screen objects being kept by a visible neighbor.
-		Bounds objectBounds;
-		for (Mesh<>* objectMesh : buffer->meshes)
-			objectBounds.AddBounds(objectMesh->bounds, GFX->matrixM);
-		if (!objectBounds.empty && !GFX->IsVisible(objectBounds))
-			return;
 
 		// Max triangles exceeded
 		if (currentBatch->numObjects && currentBatch->mesh.numIndices + mesh->numIndices >= MAX_BATCH_INDICES)
@@ -240,6 +449,7 @@ namespace CppProject
 			currentBatch->numObjects >= MAX_BATCH_OBJECTS ||
 			currentBatch->mesh.numIndices >= MAX_BATCH_INDICES)
 			SubmitBatch();
+
 	}
 
 	void VertexBufferRenderer::SubmitBatch()
@@ -253,6 +463,9 @@ namespace CppProject
 		if (currentBatch->numObjects == 1)
 		{
 			VertexBuffer* buffer = FindVertexBuffer(currentBatch->objects[0]);
+			// A later matrix change may have occurred while this draw was queued.
+			// Restore the queued object's transform before submitting its mesh.
+			GFX->shader->SubmitMatrix(Shader::M, currentBatch->matrixM[0]);
 			IntType calls = buffer->Submit(GFX->shader, currentBatch->matrixM[0]);
 			renderCalls += calls;
 			if (calls)

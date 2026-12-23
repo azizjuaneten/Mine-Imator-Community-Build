@@ -204,15 +204,45 @@ namespace CppProject
 		GFX->SetDepthWrite(enabled);
 	}
 
+	void occlusion_begin_object(IntType id)
+	{
+		if (VB) VB->BeginOcclusionObject(id);
+	}
+
+	void occlusion_end_object()
+	{
+		if (VB) VB->EndOcclusionObject();
+	}
+
+	BoolType occlusion_object_hidden(IntType id)
+	{
+		return VB && VB->IsOcclusionObjectHidden(id);
+	}
+
 	void occlusion_set_stage(IntType stage)
 	{
 		if (VB)
 			VB->SetOcclusionStage(stage);
 	}
 
+	BoolType occlusion_should_run()
+	{
+		return VB && VB->ShouldRunOcclusion();
+	}
+
+	BoolType frustum_sphere_visible(RealType x, RealType y, RealType z, RealType radius)
+	{
+		return GFX->IsSphereVisible(VecType(x, y, z), radius);
+	}
+
 	IntType occlusion_get_tested()
 	{
 		return VB ? VB->occlusionTested : 0;
+	}
+
+	IntType occlusion_get_aux_culled()
+	{
+		return VB ? VB->occlusionAuxCulled : 0;
 	}
 
 	IntType occlusion_get_culled()

@@ -9,6 +9,14 @@ function render_high_shadows()
 	sampleend = 0
 	lightlist = array()
 	
+	// Establish the primary camera frustum before visiting light cameras.
+	// The influence sphere includes the light's sampling radius.
+	if (app.project_render_occlusion)
+	{
+		render_world_start()
+		render_world_done()
+	}
+
 	// Get visible lights
 	with (obj_timeline)
 	{
@@ -20,6 +28,10 @@ function render_high_shadows()
 		if (!value_inherit[e_value.VISIBLE] || hide)
 			continue
 		
+		if (app.project_render_occlusion &&
+			!frustum_sphere_visible(world_pos[X], world_pos[Y], world_pos[Z], max(0, value[e_value.LIGHT_RANGE]) + abs(value[e_value.LIGHT_SIZE]) * 0.5))
+			continue
+
 		// Shadowless pointlight
 		if (type = e_tl_type.POINT_LIGHT && !shadows)
 		{

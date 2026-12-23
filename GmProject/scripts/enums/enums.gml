@@ -858,7 +858,8 @@ function enums()
 		OFF,
 		OCCLUDER,
 		QUERY,
-		CULL
+		CULL,
+		CULL_AUX
 	}
 
 	// Render modes

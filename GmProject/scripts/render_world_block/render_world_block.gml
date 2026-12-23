@@ -61,6 +61,23 @@ function render_world_block(vbuffer, res, rotate = false, size = undefined, temp
 	if (rotate)
 		matrix_world_multiply_pre(matrix_create(point3D(0, size[Y] * block_size, 0), vec3(0, 0, 90), vec3(1)))
 	
+	// The normal block class uses a shared texture atlas. In the depth pass
+	// the shader writes depth only for fully opaque texels. Query the full
+	// geometry so even partially transparent visible pixels keep it alive.
+	if (render_mode = e_render_mode.OCCLUSION_DEPTH || render_mode = e_render_mode.OCCLUSION_QUERY)
+	{
+		if (!vbuffer_is_empty(vbuffer[e_block_depth.DEPTH0, e_block_vbuffer.NORMAL]))
+			vbuffer_render(vbuffer[e_block_depth.DEPTH0, e_block_vbuffer.NORMAL])
+		// Grass is a tint class. Its opaque texels can also occlude.
+		if (!vbuffer_is_empty(vbuffer[e_block_depth.DEPTH0, e_block_vbuffer.GRASS]))
+		{
+			render_set_uniform_color("uBlendColor", color_multiply(blend, res[0].color_grass), shader_blend_alpha)
+			vbuffer_render(vbuffer[e_block_depth.DEPTH0, e_block_vbuffer.GRASS])
+			render_set_uniform_color("uBlendColor", blend, shader_blend_alpha)
+		}
+		return 0
+	}
+
 	#region Depth 0
 	if (!vbuffer_is_empty(vbuffer[e_block_depth.DEPTH0, e_block_vbuffer.NORMAL]))
 		vbuffer_render(vbuffer[e_block_depth.DEPTH0, e_block_vbuffer.NORMAL])

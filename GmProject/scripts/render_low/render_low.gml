@@ -4,7 +4,9 @@
 function render_low()
 {
 	var surf, finalsurf;
-	if (project_render_occlusion)
+	var useocclusion = project_render_occlusion && occlusion_should_run()
+
+	if (useocclusion)
 	{
 		render_surface_occlusion = surface_require(render_surface_occlusion, render_width, render_height, true, false)
 		surface_set_target(render_surface_occlusion)
@@ -37,10 +39,10 @@ function render_low()
 		// World
 		render_world_start()
 		render_world_sky()
-		if (project_render_occlusion)
+		if (useocclusion)
 			occlusion_set_stage(e_occlusion_stage.CULL)
 		render_world(render_lights ? e_render_mode.COLOR_FOG_LIGHTS : e_render_mode.COLOR_FOG)
-		if (project_render_occlusion)
+		if (useocclusion)
 			occlusion_set_stage(e_occlusion_stage.OFF)
 		render_world_done()
 		

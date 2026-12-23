@@ -62,6 +62,12 @@ namespace CppProject
 
 		struct OcclusionQuery
 		{
+			quint64 sceneSignature = 0;
+			QVector<quint64> members;
+			bool pending = false;
+			bool hasResult = false;
+			bool validForPass = false;
+			BoolType visible = true;
 		#if API_D3D11
 			ID3D11Query* query = nullptr;
 		#else
@@ -69,17 +75,44 @@ namespace CppProject
 		#endif
 		};
 
-		QHash<quint64, OcclusionQuery*> occlusionQueries;
+		// Query consecutive objects together. A group is hidden only when
+		// the GPU reports zero samples for all of its members.
+		static constexpr IntType OCCLUSION_GROUP_SIZE = 1;
+		static constexpr IntType MAX_OCCLUSION_GROUPS = 4096;
+		QVector<OcclusionQuery*> occlusionQueries;
+		OcclusionQuery* activeOcclusionQuery = nullptr;
+		QVector<quint64> currentOcclusionMembers;
+		IntType occlusionGroupIndex = 0;
+		IntType occlusionMemberCount = 0;
+		bool reuseOcclusionGroup = false;
+		VecType occlusionGroupCenter;
+		IntType occlusionGroupBufferId = -1;
+		RealType occlusionGroupExtent = 0;
+
+		IntType occlusionUnproductiveFrames = 0;
+		IntType occlusionPauseFrames = 0;
+
+		// Periodically retry when the extra passes have not hidden anything.
+		BoolType ShouldRunOcclusion();
 		QHash<quint64, BoolType> occlusionResults;
-		QVector<quint64> occlusionPending;
-		QSet<quint64> occlusionUsed;
+		QHash<IntType, QVector<quint64>> occlusionObjectParts;
+		QSet<IntType> occlusionInvalidObjects;
+		IntType occlusionObject = -1;
+		void BeginOcclusionObject(IntType id);
+		void EndOcclusionObject();
+		BoolType IsOcclusionObjectHidden(IntType id);
+		quint64 occlusionSceneSignature = 1469598103934665603ull;
 		IntType occlusionStage = 0;
 		IntType occlusionTested = 0;
 		IntType occlusionCulled = 0;
+		IntType occlusionAuxCulled = 0;
 		BoolType depthWriteBeforeQueries = false;
 
 		quint64 GetOcclusionKey(const VertexBuffer* buffer) const;
-		OcclusionQuery* GetOcclusionQuery(quint64 key);
+		OcclusionQuery* GetOcclusionQuery(IntType index);
+		void BeginOcclusionGroup();
+		void EndOcclusionGroup();
 		void ResolveOcclusionQueries();
+		void PollOcclusionQuery(OcclusionQuery* query);
 	};
 }
