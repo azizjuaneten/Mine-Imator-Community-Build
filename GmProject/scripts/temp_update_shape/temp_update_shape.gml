@@ -29,19 +29,6 @@ function temp_update_shape()
 		tex2[Y] = 1.0 - tex2[Y]
 	}
 	
-	if (shape_custom_mesh && is_array(shape_mesh_vertices) && array_length(shape_mesh_vertices) >= 4 && is_array(shape_mesh_faces) && array_length(shape_mesh_faces) > 0)
-	{
-		shape_vbuffer = vbuffer_create_editable_cube(shape_mesh_vertices, shape_mesh_faces, tex1, tex2, shape_invert, shape_tex_mapped)
-		return 0
-	}
-
-	if (id = app.bench_settings && shapetype = e_shape_type.EDITABLE_CUBE)
-	{
-		var mesh = editable_cube_default_mesh()
-		shape_vbuffer = vbuffer_create_editable_cube(mesh[0], mesh[1], tex1, tex2, shape_invert, shape_tex_mapped)
-		return 0
-	}
-
 	switch (shapetype)
 	{
 		case e_shape_type.SURFACE:

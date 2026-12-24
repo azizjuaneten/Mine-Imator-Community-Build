@@ -453,7 +453,6 @@ function enums()
 		CYLINDER,
 		SPHERE,
 		SURFACE,
-		EDITABLE_CUBE,
 		amount
 	}
 	

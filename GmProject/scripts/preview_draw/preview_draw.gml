@@ -8,8 +8,7 @@
 
 function preview_draw(preview, xx, yy, width, height)
 {
-	var is3d, mouseon, playbutton, isplaying, setplaytime, editmesh;
-	editmesh = false
+	var is3d, mouseon, playbutton, isplaying, setplaytime;
 	
 	if (xx + width < content_x || xx > content_x + content_width || yy + height < content_y || yy > content_y + content_height)
 		return 0
@@ -49,7 +48,7 @@ function preview_draw(preview, xx, yy, width, height)
 		preview.update = true
 	
 	// Dragging controls
-	if (mouseon && content_mouseon && !playbutton && !editmesh)
+	if (mouseon && content_mouseon && !playbutton)
 	{
 		mouse_cursor = (!is3d ? cr_size_all : (!preview.xy_lock ? cr_size_all : cr_size_we))
 		if (mouse_left_pressed)
@@ -290,8 +289,6 @@ function preview_draw(preview, xx, yy, width, height)
 					gpu_set_ztestenable(true)
 					camera_apply(cam_render)
 					render_set_projection(proj_from, vec3(0, 0, 0), vec3(0, 0, 1), preview.fov, render_ratio, 1, 32000)
-					if (select.object_index = obj_template && select.type = e_temp_type.CUBE && select.shape_custom_mesh)
-						edit_projection = matrix_multiply(matrix_get(matrix_view), matrix_get(matrix_projection))
 					
 					render_mode = e_render_mode.PREVIEW
 					render_shader_obj = shader_map[?render_mode_shader_map[?render_mode]]
@@ -718,218 +715,6 @@ function preview_draw(preview, xx, yy, width, height)
 	preview.mouseon_prev = mouseon
 	
 	// Outline and hover
-	if (editmesh && preview.edit_projection != null)
-	{
-		var vertices = preview.select.shape_mesh_vertices
-		var faces = preview.select.shape_mesh_faces
-		var points = []
-		for (var vi = 0; vi < array_length(vertices); vi++)
-		{
-			var p = point3D_project(vertices[vi], preview.edit_projection, width, height)
-			array_add(points, p)
-		}
-
-		// Draw every editable edge in black for contrast against the preview.
-		draw_set_color(c_black)
-		draw_set_alpha(0.9)
-		draw_primitive_begin(pr_linelist)
-		for (var fi = 0; fi < array_length(faces); fi++)
-		{
-			var face = faces[fi]
-			for (var ei = 0; ei < array_length(face); ei++)
-			{
-				var a = face[ei]
-				var b = face[(ei + 1) mod array_length(face)]
-				if (a >= 0 && b >= 0 && a < array_length(points) && b < array_length(points))
-				{
-					draw_vertex_color(xx + points[a][0], yy + points[a][1], c_accent, 0.9)
-					draw_vertex_color(xx + points[b][0], yy + points[b][1], c_accent, 0.9)
-				}
-			}
-		}
-		draw_primitive_end()
-
-		for (var vi = 0; vi < array_length(points); vi++)
-		{
-			var sx = xx + points[vi][0]
-			var sy = yy + points[vi][1]
-			var picked = (preview.mesh_selected_vertex = vi)
-			var handle_radius = picked ? 5 : 4
-			draw_set_color(c_black)
-			draw_rectangle(sx - handle_radius - 1, sy - handle_radius - 1, sx + handle_radius + 1, sy + handle_radius + 1, false)
-			draw_set_color(picked ? c_white : c_accent)
-			draw_rectangle(sx - handle_radius, sy - handle_radius, sx + handle_radius, sy + handle_radius, true)
-		}
-		draw_set_color(c_white)
-
-		// The selected vertex gets the same colored axis gizmo used by the main editor.
-		if (preview.mesh_selected_vertex >= 0 && preview.mesh_selected_vertex < array_length(vertices))
-		{
-			var selected_pos = vertices[preview.mesh_selected_vertex]
-			var selected_screen = points[preview.mesh_selected_vertex]
-			var axes = [point3D(1, 0, 0), point3D(0, 1, 0), point3D(0, 0, 1)]
-			var axis_colors = [c_control_red, setting_z_is_up ? c_control_green : c_control_blue, setting_z_is_up ? c_control_blue : c_control_green]
-			for (var axis_i = 0; axis_i < 3; axis_i++)
-			{
-				var axis_end = point3D_add(selected_pos, vec3_mul(axes[axis_i], 6))
-				var axis_screen = point3D_project(axis_end, preview.edit_projection, width, height)
-				var ax = xx + selected_screen[0]
-				var ay = yy + selected_screen[1]
-				var bx = xx + axis_screen[0]
-				var by = yy + axis_screen[1]
-				draw_set_color(c_black)
-				draw_set_alpha(1)
-				draw_primitive_begin(pr_linelist)
-				draw_vertex(ax - 1, ay); draw_vertex(bx - 1, by)
-				draw_vertex(ax + 1, ay); draw_vertex(bx + 1, by)
-				draw_vertex(ax, ay - 1); draw_vertex(bx, by - 1)
-				draw_vertex(ax, ay + 1); draw_vertex(bx, by + 1)
-				draw_primitive_end()
-				draw_set_color(axis_colors[axis_i])
-				draw_primitive_begin(pr_linelist)
-				draw_vertex(ax, ay); draw_vertex(bx, by)
-				draw_primitive_end()
-			}
-			draw_set_color(c_white)
-		}
-
-		if (mouseon && content_mouseon && window_busy = "" && mouse_left_pressed)
-		{
-			if (mouse_left_double_pressed)
-			{
-				var best_edge = no_limit
-				var edge_a = -1
-				var edge_b = -1
-				for (var fi = 0; fi < array_length(faces); fi++)
-				{
-					var face = faces[fi]
-					for (var ei = 0; ei < array_length(face); ei++)
-					{
-						var a = face[ei]
-						var b = face[(ei + 1) mod array_length(face)]
-						if (a < 0 || b < 0 || a >= array_length(points) || b >= array_length(points))
-							continue
-						var vx = points[b][0] - points[a][0]
-						var vy = points[b][1] - points[a][1]
-						var length2 = vx * vx + vy * vy
-						var t = (length2 > 0 ? clamp(((mouse_x - xx - points[a][0]) * vx + (mouse_y - yy - points[a][1]) * vy) / length2, 0, 1) : 0)
-						var dist = point_distance(mouse_x - xx, mouse_y - yy, points[a][0] + vx * t, points[a][1] + vy * t)
-						if (dist < best_edge)
-						{
-							best_edge = dist
-							edge_a = a
-							edge_b = b
-						}
-					}
-				}
-				if (best_edge <= 10)
-				{
-					var old_mesh_state = editable_cube_mesh_state(vertices, faces)
-					if (editable_cube_split_edge(preview.select, edge_a, edge_b))
-					{
-						history_set_var(action_lib_shape_mesh_state, old_mesh_state, editable_cube_mesh_state(preview.select.shape_mesh_vertices, preview.select.shape_mesh_faces), false)
-						preview.mesh_selected_vertex = array_length(preview.select.shape_mesh_vertices) - 1
-						preview.update = true
-					}
-				}
-			}
-			else
-			{
-				var gizmo_axis = -1
-				if (preview.mesh_selected_vertex >= 0 && preview.mesh_selected_vertex < array_length(points))
-				{
-					var selected_pos = vertices[preview.mesh_selected_vertex]
-					var axes = [point3D(1, 0, 0), point3D(0, 1, 0), point3D(0, 0, 1)]
-					for (var axis_i = 0; axis_i < 3; axis_i++)
-					{
-						var axis_end = point3D_add(selected_pos, vec3_mul(axes[axis_i], 6))
-						var axis_screen = point3D_project(axis_end, preview.edit_projection, width, height)
-						var axis_dist = point_line_distance(points[preview.mesh_selected_vertex][0], points[preview.mesh_selected_vertex][1], axis_screen[0], axis_screen[1], mouse_x - xx, mouse_y - yy)
-						var handle_dist = point_distance(points[preview.mesh_selected_vertex][0], points[preview.mesh_selected_vertex][1], mouse_x - xx, mouse_y - yy)
-						if (handle_dist >= 10 && axis_dist <= 7)
-						{
-							gizmo_axis = axis_i
-							break
-						}
-					}
-				}
-				if (gizmo_axis >= 0)
-				{
-					var axes = [point3D(1, 0, 0), point3D(0, 1, 0), point3D(0, 0, 1)]
-					var selected_vertex = preview.mesh_selected_vertex
-					var axis_end = point3D_add(vertices[selected_vertex], vec3_mul(axes[gizmo_axis], 6))
-					var axis_screen = point3D_project(axis_end, preview.edit_projection, width, height)
-					preview.mesh_drag_vertex = selected_vertex
-					preview.mesh_drag_axis = gizmo_axis
-					preview.mesh_drag_axis_world = axes[gizmo_axis]
-					preview.mesh_drag_axis_screen = point2D(axis_screen[0] - points[selected_vertex][0], axis_screen[1] - points[selected_vertex][1])
-					preview.mesh_drag_start = vertices[selected_vertex]
-					preview.mesh_drag_mouse_x = mouse_x
-					preview.mesh_drag_mouse_y = mouse_y
-					preview.mesh_drag_old_state = editable_cube_mesh_state(vertices, faces)
-					window_busy = "previewmeshaxis"
-					window_focus = string(preview)
-					mouse_cursor = cr_handpoint
-				}
-				else
-				{
-					var best_vertex = no_limit
-					var selected_vertex = -1
-					for (var vi = 0; vi < array_length(points); vi++)
-					{
-						var dist = point_distance(mouse_x - xx, mouse_y - yy, points[vi][0], points[vi][1])
-						if (dist < best_vertex)
-						{
-							best_vertex = dist
-							selected_vertex = vi
-						}
-					}
-					if (best_vertex <= 11)
-						preview.mesh_selected_vertex = selected_vertex
-					else
-					{
-						preview.mesh_selected_vertex = -1
-						window_busy = "previewrotate"
-						window_focus = string(preview)
-						preview.clickxyangle = preview.xyangle
-						preview.clickzangle = preview.zangle
-						preview.clickxoff = preview.xoff
-						preview.clickyoff = preview.yoff
-					}
-					preview.update = true
-				}
-			}
-		}
-
-		if (window_busy = "previewmeshaxis" && window_focus = string(preview))
-		{
-			if (mouse_left)
-			{
-				var screen_len2 = preview.mesh_drag_axis_screen[0] * preview.mesh_drag_axis_screen[0] + preview.mesh_drag_axis_screen[1] * preview.mesh_drag_axis_screen[1]
-				var delta_x = mouse_x - preview.mesh_drag_mouse_x
-				var delta_y = mouse_y - preview.mesh_drag_mouse_y
-				var move = (screen_len2 > 0.01 ? (delta_x * preview.mesh_drag_axis_screen[0] + delta_y * preview.mesh_drag_axis_screen[1]) / screen_len2 * 6 : 0)
-				var new_pos = point3D_add(preview.mesh_drag_start, vec3_mul(preview.mesh_drag_axis_world, move))
-				with (preview.select)
-				{
-					shape_mesh_vertices[preview.mesh_drag_vertex] = new_pos
-					temp_update_shape()
-				}
-				preview.update = true
-				mouse_cursor = cr_size_all
-			}
-			else
-			{
-				history_set_var(action_lib_shape_mesh_state, preview.mesh_drag_old_state, editable_cube_mesh_state(preview.select.shape_mesh_vertices, preview.select.shape_mesh_faces), false)
-				preview.mesh_drag_vertex = -1
-				preview.mesh_drag_axis = -1
-				window_busy = ""
-				window_focus = ""
-				preview.update = true
-			}
-		}
-	}
-
 	microani_set(string(preview), "", mouseon, mouseon && mouse_left, (window_focus = string(preview)) || (mouseon && mouse_left))
 	draw_outline(xx, yy, width, height, 1, c_accent, microani_arr[e_microani.ACTIVE], true)
 	draw_box_hover(xx, yy, width, height, microani_arr[e_microani.HOVER])

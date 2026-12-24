@@ -532,10 +532,7 @@ function bench_draw_settings(bx, by, bw, bh)
 				capwid = text_caption_width("benchshapetype", "benchshapetex", "benchshapetexmaterial", "benchshapetexnormal")
 				
 				// Shape
-				if (bench_settings.shape_type = e_shape_type.EDITABLE_CUBE)
-					text = text_get("typeeditablecube")
-				else
-					text = text_get("type" + tl_type_name_list[|e_tl_type.CUBE + bench_settings.shape_type])
+				text = text_get("type" + tl_type_name_list[|e_tl_type.CUBE + bench_settings.shape_type])
 				draw_button_menu("benchshapetype", e_menu.LIST, dx, dy, dw, 24, bench_settings.shape_type, text, action_bench_shape_type, false, null, null, "", null, null, capwid)
 				dy += 32
 				

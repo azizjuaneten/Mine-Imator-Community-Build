@@ -4,26 +4,6 @@ function tab_frame_editor_position()
 {
 	if (!tl_edit.value_type[e_value_type.TRANSFORM_POS])
 		return 0
-	if (tl_edit.temp != null && tl_edit.temp.shape_custom_mesh && tl_edit.temp.shape_edit_mode && view_main.mesh_edit_vertex >= 0 && view_main.mesh_edit_vertex < array_length(tl_edit.temp.shape_mesh_vertices))
-	{
-		context_menu_group_temp = e_context_group.POSITION
-		tab_frame_editor_buttons()
-		draw_label(text_get("frameeditorposition"), dx, dy + 12, fa_left, fa_middle, c_text_secondary, a_text_secondary, font_label)
-		dy += 26
-		var vertex = tl_edit.temp.shape_mesh_vertices[view_main.mesh_edit_vertex]
-		var snapval = (dragger_snap ? setting_snap_size_position : snap_min)
-		axis_edit = X
-		textfield_group_add("frameeditorpositionx", vertex[X], 0, action_tl_shape_vertex_pos, axis_edit, tab.transform.tbx_pos_x)
-		axis_edit = (setting_z_is_up ? Y : Z)
-		textfield_group_add("frameeditorpositiony", vertex[axis_edit], 0, action_tl_shape_vertex_pos, axis_edit, tab.transform.tbx_pos_y)
-		axis_edit = (setting_z_is_up ? Z : Y)
-		textfield_group_add("frameeditorpositionz", vertex[axis_edit], 0, action_tl_shape_vertex_pos, axis_edit, tab.transform.tbx_pos_z)
-		tab_control_textfield_group(false)
-		draw_textfield_group("frameeditorposition", dx, dy, dw, null, -no_limit, no_limit, snapval, false, true, 1)
-		tab_next()
-		context_menu_group_temp = null
-		return 0
-	}
 	
 	context_menu_group_temp = e_context_group.POSITION
 	tab_frame_editor_buttons()

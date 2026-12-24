@@ -484,13 +484,13 @@ function tab_properties_library()
 			if (temp_edit.type = e_temp_type.CUBE || temp_edit.type = e_temp_type.CONE || temp_edit.type = e_temp_type.CYLINDER)
 			{
 				// Advanced mode only
-				if (setting_advanced_mode || temp_edit.shape_custom_mesh)
+				if (setting_advanced_mode)
 				{
 					tab_control_checkbox()
 					draw_checkbox("libraryshapetexmapped", dx, dy, temp_edit.shape_tex_mapped, action_lib_shape_tex_mapped, "libraryshapetexmappedtip")
 					tab_next()
 					
-					if (setting_advanced_mode && temp_edit.shape_tex_mapped)
+					if (temp_edit.shape_tex_mapped)
 					{
 						tab_control_button_label()
 						
